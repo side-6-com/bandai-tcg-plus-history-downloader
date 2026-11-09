@@ -1,4 +1,9 @@
-import { BandaiApiClient, BandaiRequestError, PaginationStalledError, errorMessage } from "./client";
+import {
+  BandaiApiClient,
+  BandaiRequestError,
+  PaginationStalledError,
+  errorMessage,
+} from "./client";
 import { BANDAI_API_SPEC_META } from "./generated/bandai-api.meta";
 import { resolveConfig, HISTORY_ENDPOINTS } from "./types";
 import type {
@@ -19,7 +24,9 @@ function randomSuffix(): string {
   const crypto = globalThis.crypto;
   if (crypto?.getRandomValues) {
     const bytes = crypto.getRandomValues(new Uint8Array(6));
-    return [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+    return [...bytes]
+      .map((byte) => byte.toString(16).padStart(2, "0"))
+      .join("");
   }
   return Math.random().toString(16).slice(2, 14).padEnd(12, "0");
 }
@@ -58,14 +65,20 @@ function totalOf(value: unknown): number | null {
   return null;
 }
 
-function requireSuccess(payload: unknown, label: string): Record<string, unknown> {
+function requireSuccess(
+  payload: unknown,
+  label: string,
+): Record<string, unknown> {
   const root = object(payload);
   const success = root && object(root.success);
   if (!success) throw new Error(`${label} returned no success object`);
   return success;
 }
 
-function requireDetail(payload: unknown, label: string): Record<string, unknown> {
+function requireDetail(
+  payload: unknown,
+  label: string,
+): Record<string, unknown> {
   const success = requireSuccess(payload, label);
   if (!object(success.event)) {
     throw new Error(`${label} returned no success.event object`);
@@ -73,7 +86,10 @@ function requireDetail(payload: unknown, label: string): Record<string, unknown>
   return success;
 }
 
-function requireHistory(payload: unknown, label: string): Record<string, unknown> {
+function requireHistory(
+  payload: unknown,
+  label: string,
+): Record<string, unknown> {
   const success = requireSuccess(payload, label);
   if (!object(success.event)) {
     throw new Error(`${label} returned no success.event object`);
@@ -84,7 +100,10 @@ function requireHistory(payload: unknown, label: string): Record<string, unknown
   return success;
 }
 
-function listEvents(payload: unknown): { events: unknown[]; total: number | null } {
+function listEvents(payload: unknown): {
+  events: unknown[];
+  total: number | null;
+} {
   const success = requireSuccess(payload, "my-event list");
   const events = array(success.events);
   if (!events) throw new Error("my-event list returned no events array");
@@ -101,8 +120,11 @@ function failureMessage(error: unknown): string {
 export async function downloadHistory(
   options: DownloadOptions,
 ): Promise<DownloadResult> {
+  const progress = options.onProgress ?? (() => {});
   const config = resolveConfig(options.config);
-  const sleep = options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+  const sleep =
+    options.sleep ??
+    ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
   const now = options.now ?? Date.now;
   const client = new BandaiApiClient(
     config,
@@ -171,14 +193,19 @@ export async function downloadHistory(
   const writeManifest = async (final: boolean): Promise<ManifestEvent[]> => {
     const currentEvents = orderedEvents();
     manifest.generatedAt = new Date(now()).toISOString();
-    manifest.complete = final &&
+    manifest.complete =
+      final &&
       !fatalError &&
       failures.length === 0 &&
-      currentEvents.every((event) => event.detailComplete && event.historyComplete);
+      currentEvents.every(
+        (event) => event.detailComplete && event.historyComplete,
+      );
     manifest.counts = {
       events: currentEvents.length,
-      detailsComplete: currentEvents.filter((event) => event.detailComplete).length,
-      historiesComplete: currentEvents.filter((event) => event.historyComplete).length,
+      detailsComplete: currentEvents.filter((event) => event.detailComplete)
+        .length,
+      historiesComplete: currentEvents.filter((event) => event.historyComplete)
+        .length,
       failures: failures.length,
     };
     manifest.listPages = listPages;
@@ -212,6 +239,9 @@ export async function downloadHistory(
       }
 
       let response: RawHttpResponse;
+      progress(
+        `Fetching event list for game ${gameTitleID}, page ${pageIndex + 1} (offset ${offset})...`,
+      );
       try {
         response = await client.listMyEvents(gameTitleID, offset);
       } catch (error) {
@@ -250,6 +280,11 @@ export async function downloadHistory(
       }
 
       if (parsed.total !== null) total = parsed.total;
+      const totalPages =
+        total === null ? null : Math.ceil(total / config.pageLimit);
+      progress(
+        `Downloaded event-list page ${pageIndex + 1}${totalPages === null ? " (total pages unknown)" : ` of ${totalPages}`} for game ${gameTitleID}: ${parsed.events.length} events.`,
+      );
 
       if (parsed.events.length === 0) {
         if (total === null || offset < total) {
@@ -328,7 +363,10 @@ export async function downloadHistory(
   const eventsToFetch = orderedEvents();
 
   if (!fatalError) {
-    eventLoop: for (const event of eventsToFetch) {
+    eventLoop: for (const [eventIndex, event] of eventsToFetch.entries()) {
+      progress(
+        `Fetching event details for event ${event.eventID} (${eventIndex + 1} of ${eventsToFetch.length})...`,
+      );
       try {
         const detail = await client.getMyEvent(event.eventID);
         await options.storage.writeText(event.detailRaw, detail.text);
@@ -348,6 +386,9 @@ export async function downloadHistory(
       await writeManifest(false);
       if (fatalError) break eventLoop;
 
+      progress(
+        `Fetching match history for event ${event.eventID} (${eventIndex + 1} of ${eventsToFetch.length})...`,
+      );
       try {
         const history = await client.getEventHistory(event.eventID);
         await options.storage.writeText(event.historyRaw, history.text);

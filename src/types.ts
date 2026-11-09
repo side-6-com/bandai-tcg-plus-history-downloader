@@ -30,12 +30,16 @@ export interface ImporterConfig {
   maxPages: number;
 }
 
-export interface ConfigOverrides extends Partial<Omit<ImporterConfig, "gameTitleIDs">> {
+export interface ConfigOverrides extends Partial<
+  Omit<ImporterConfig, "gameTitleIDs">
+> {
   gameTitleIDs?: readonly number[];
 }
 
 export function resolveConfig(overrides: ConfigOverrides = {}): ImporterConfig {
-  const gameTitleIDs = [...new Set(overrides.gameTitleIDs ?? DEFAULT_GAME_TITLE_IDS)];
+  const gameTitleIDs = [
+    ...new Set(overrides.gameTitleIDs ?? DEFAULT_GAME_TITLE_IDS),
+  ];
   if (gameTitleIDs.length === 0) {
     throw new Error("at least one game title id is required");
   }
@@ -63,7 +67,8 @@ export function resolveConfig(overrides: ConfigOverrides = {}): ImporterConfig {
     selectedTab: overrides.selectedTab ?? DEFAULT_SELECTED_TAB,
     pastEventDisplayFlag,
     pageLimit,
-    requestIntervalMs: overrides.requestIntervalMs ?? DEFAULT_REQUEST_INTERVAL_MS,
+    requestIntervalMs:
+      overrides.requestIntervalMs ?? DEFAULT_REQUEST_INTERVAL_MS,
     timeoutMs: overrides.timeoutMs ?? DEFAULT_TIMEOUT_MS,
     maxAttempts: overrides.maxAttempts ?? DEFAULT_MAX_ATTEMPTS,
     maxRetryAfterMs: overrides.maxRetryAfterMs ?? DEFAULT_MAX_RETRY_AFTER_MS,
@@ -92,6 +97,8 @@ export interface DownloadOptions {
   storage: HistoryStorage;
   /** Passed to X-Authentication exactly as supplied. Never read from storage. */
   authToken: string;
+  /** Optional progress output; browser callers can render these messages in UI. */
+  onProgress?: (message: string) => void;
   config?: ConfigOverrides;
   sleep?: Sleep;
   now?: () => number;
