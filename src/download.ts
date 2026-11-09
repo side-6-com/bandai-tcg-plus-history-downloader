@@ -1,0 +1,375 @@
+import { BandaiApiClient, BandaiRequestError, PaginationStalledError, errorMessage } from "./client";
+import { BANDAI_API_SPEC_META } from "./generated/bandai-api.meta";
+import { resolveConfig, HISTORY_ENDPOINTS } from "./types";
+import type {
+  DownloadOptions,
+  DownloadResult,
+  FetchFailure,
+  HistoryManifest,
+  ManifestEvent,
+  ManifestListPage,
+  RawHttpResponse,
+} from "./types";
+
+const SOURCE = "bandai-tcg-plus";
+const GENERATOR = "bandai-tcg-api-importer/2";
+const GENERATION_SEGMENT = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+
+function randomSuffix(): string {
+  const crypto = globalThis.crypto;
+  if (crypto?.getRandomValues) {
+    const bytes = crypto.getRandomValues(new Uint8Array(6));
+    return [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+  }
+  return Math.random().toString(16).slice(2, 14).padEnd(12, "0");
+}
+
+function createGeneration(now: number, supplied?: string): string {
+  const value = supplied ?? `g-${now}-${randomSuffix()}`;
+  if (!GENERATION_SEGMENT.test(value)) {
+    throw new Error(`invalid generation name: ${value}`);
+  }
+  return value;
+}
+
+function object(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+function array(value: unknown): unknown[] | null {
+  return Array.isArray(value) ? value : null;
+}
+
+function numericID(value: unknown): string | null {
+  if (typeof value === "number" && Number.isSafeInteger(value) && value > 0) {
+    return String(value);
+  }
+  if (typeof value === "string" && /^[1-9]\d*$/.test(value)) return value;
+  return null;
+}
+
+function totalOf(value: unknown): number | null {
+  if (typeof value === "number" && Number.isSafeInteger(value) && value >= 0) {
+    return value;
+  }
+  if (typeof value === "string" && /^\d+$/.test(value)) return Number(value);
+  return null;
+}
+
+function requireSuccess(payload: unknown, label: string): Record<string, unknown> {
+  const root = object(payload);
+  const success = root && object(root.success);
+  if (!success) throw new Error(`${label} returned no success object`);
+  return success;
+}
+
+function requireDetail(payload: unknown, label: string): Record<string, unknown> {
+  const success = requireSuccess(payload, label);
+  if (!object(success.event)) {
+    throw new Error(`${label} returned no success.event object`);
+  }
+  return success;
+}
+
+function requireHistory(payload: unknown, label: string): Record<string, unknown> {
+  const success = requireSuccess(payload, label);
+  if (!object(success.event)) {
+    throw new Error(`${label} returned no success.event object`);
+  }
+  if (!array(success.rounds)) {
+    throw new Error(`${label} returned no success.rounds array`);
+  }
+  return success;
+}
+
+function listEvents(payload: unknown): { events: unknown[]; total: number | null } {
+  const success = requireSuccess(payload, "my-event list");
+  const events = array(success.events);
+  if (!events) throw new Error("my-event list returned no events array");
+  return { events, total: totalOf(success.total) };
+}
+
+function failureMessage(error: unknown): string {
+  if (error instanceof BandaiRequestError && error.status) {
+    return `${error.message} (HTTP ${error.status})`;
+  }
+  return errorMessage(error);
+}
+
+export async function downloadHistory(
+  options: DownloadOptions,
+): Promise<DownloadResult> {
+  const config = resolveConfig(options.config);
+  const sleep = options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+  const now = options.now ?? Date.now;
+  const client = new BandaiApiClient(
+    config,
+    options.fetch,
+    options.authToken,
+    sleep,
+    now,
+  );
+
+  const generation = createGeneration(now(), options.generation);
+  const generationRoot = `generations/${generation}`;
+
+  const failures: FetchFailure[] = [];
+  const listPages: ManifestListPage[] = [];
+  const events = new Map<string, ManifestEvent>();
+  let fatalError: Error | undefined;
+
+  const recordFailure = (failure: FetchFailure) => {
+    failures.push(failure);
+  };
+
+  const orderedEvents = () =>
+    [...events.values()].sort((a, b) => {
+      const left = Number(a.eventID);
+      const right = Number(b.eventID);
+      return left - right || a.eventID.localeCompare(b.eventID);
+    });
+
+  const gameIDs = [...config.gameTitleIDs].sort((a, b) => a - b);
+
+  // The manifest is the only pointer into a run's artifacts. Write an
+  // incomplete manifest before the first request, then atomically republish it
+  // after every artifact so an interrupted run never advertises stale files as
+  // complete and no reader can mix generations.
+  const manifest: HistoryManifest = {
+    schemaVersion: 2,
+    generator: GENERATOR,
+    generation,
+    generatedAt: new Date(now()).toISOString(),
+    complete: false,
+    source: {
+      baseURL: config.baseUrl,
+      endpoints: [...HISTORY_ENDPOINTS],
+      apiSpecHash: BANDAI_API_SPEC_META.sourceHash,
+    },
+    config: {
+      gameTitleIDs: gameIDs.map(String),
+      selectedTab: config.selectedTab,
+      pastEventDisplayFlag: config.pastEventDisplayFlag,
+      pageLimit: config.pageLimit,
+      requestIntervalMs: config.requestIntervalMs,
+      timeoutMs: config.timeoutMs,
+      maxAttempts: config.maxAttempts,
+    },
+    counts: {
+      events: 0,
+      detailsComplete: 0,
+      historiesComplete: 0,
+      failures: 0,
+    },
+    listPages: [],
+    events: [],
+    failures: [],
+  };
+
+  const writeManifest = async (final: boolean): Promise<ManifestEvent[]> => {
+    const currentEvents = orderedEvents();
+    manifest.generatedAt = new Date(now()).toISOString();
+    manifest.complete = final &&
+      !fatalError &&
+      failures.length === 0 &&
+      currentEvents.every((event) => event.detailComplete && event.historyComplete);
+    manifest.counts = {
+      events: currentEvents.length,
+      detailsComplete: currentEvents.filter((event) => event.detailComplete).length,
+      historiesComplete: currentEvents.filter((event) => event.historyComplete).length,
+      failures: failures.length,
+    };
+    manifest.listPages = listPages;
+    manifest.events = currentEvents;
+    manifest.failures = failures;
+    await options.storage.writeText(
+      "manifest.json",
+      `${JSON.stringify(manifest, null, 2)}\n`,
+    );
+    return currentEvents;
+  };
+
+  await writeManifest(false);
+
+  pageLoop: for (const gameTitleID of gameIDs) {
+    let offset = 0;
+    let pageIndex = 0;
+    let total: number | null = null;
+
+    for (;;) {
+      if (pageIndex >= config.maxPages) {
+        fatalError = new PaginationStalledError(
+          `my-event list for game ${gameTitleID} exceeded ${config.maxPages} pages`,
+        );
+        recordFailure({
+          scope: "lists",
+          gameTitleID: String(gameTitleID),
+          message: fatalError.message,
+        });
+        break pageLoop;
+      }
+
+      let response: RawHttpResponse;
+      try {
+        response = await client.listMyEvents(gameTitleID, offset);
+      } catch (error) {
+        fatalError = error instanceof Error ? error : new Error(String(error));
+        recordFailure({
+          scope: "lists",
+          gameTitleID: String(gameTitleID),
+          message: failureMessage(error),
+        });
+        break pageLoop;
+      }
+
+      const rawPath = `${generationRoot}/raw/my-events/game-${gameTitleID}/page-${pageIndex}.json`;
+      await options.storage.writeText(rawPath, response.text);
+      listPages.push({
+        gameTitleID: String(gameTitleID),
+        offset,
+        limit: config.pageLimit,
+        raw: rawPath,
+        fetchedAt: new Date(now()).toISOString(),
+      });
+
+      let parsed: { events: unknown[]; total: number | null };
+      try {
+        if (response.parseError) throw new Error(response.parseError);
+        parsed = listEvents(response.json);
+      } catch (error) {
+        fatalError = error instanceof Error ? error : new Error(String(error));
+        recordFailure({
+          scope: "lists",
+          gameTitleID: String(gameTitleID),
+          message: failureMessage(error),
+        });
+        await writeManifest(false);
+        break pageLoop;
+      }
+
+      if (parsed.total !== null) total = parsed.total;
+
+      if (parsed.events.length === 0) {
+        if (total === null || offset < total) {
+          fatalError = new PaginationStalledError(
+            `my-event list for game ${gameTitleID} returned an empty page at offset ${offset}${
+              total === null ? "" : ` of ${total}`
+            }`,
+          );
+          recordFailure({
+            scope: "lists",
+            gameTitleID: String(gameTitleID),
+            message: fatalError.message,
+          });
+          await writeManifest(false);
+          break pageLoop;
+        }
+        await writeManifest(false);
+        break;
+      }
+
+      let added = 0;
+      for (const rawEvent of parsed.events) {
+        const record = object(rawEvent);
+        const id = numericID(record?.id);
+        if (!id) {
+          recordFailure({
+            scope: "lists",
+            gameTitleID: String(gameTitleID),
+            message: "my-event list returned an event without a usable id",
+          });
+          continue;
+        }
+
+        const existing = events.get(id);
+        if (existing) {
+          if (!existing.listGameTitleIDs.includes(String(gameTitleID))) {
+            existing.listGameTitleIDs.push(String(gameTitleID));
+            existing.listGameTitleIDs.sort();
+          }
+        } else {
+          events.set(id, {
+            eventID: id,
+            listGameTitleIDs: [String(gameTitleID)],
+            detailRaw: `${generationRoot}/raw/my-event-details/${id}.json`,
+            historyRaw: `${generationRoot}/raw/event-history/${id}.json`,
+            detailComplete: false,
+            historyComplete: false,
+            source: SOURCE,
+          });
+          added++;
+        }
+      }
+
+      await writeManifest(false);
+
+      offset += config.pageLimit;
+      pageIndex++;
+
+      if (total !== null && offset >= total) break;
+      if (total === null && parsed.events.length < config.pageLimit) break;
+
+      if (added === 0 && total !== null && offset < total) {
+        fatalError = new PaginationStalledError(
+          `my-event list for game ${gameTitleID} stopped advancing at offset ${offset} of ${total}`,
+        );
+        recordFailure({
+          scope: "lists",
+          gameTitleID: String(gameTitleID),
+          message: fatalError.message,
+        });
+        break pageLoop;
+      }
+    }
+  }
+
+  const eventsToFetch = orderedEvents();
+
+  if (!fatalError) {
+    eventLoop: for (const event of eventsToFetch) {
+      try {
+        const detail = await client.getMyEvent(event.eventID);
+        await options.storage.writeText(event.detailRaw, detail.text);
+        if (detail.parseError) throw new Error(detail.parseError);
+        requireDetail(detail.json, `my-event detail ${event.eventID}`);
+        event.detailComplete = true;
+      } catch (error) {
+        recordFailure({
+          scope: "detail",
+          eventID: event.eventID,
+          message: failureMessage(error),
+        });
+        if (error instanceof BandaiRequestError && error.auth) {
+          fatalError = error;
+        }
+      }
+      await writeManifest(false);
+      if (fatalError) break eventLoop;
+
+      try {
+        const history = await client.getEventHistory(event.eventID);
+        await options.storage.writeText(event.historyRaw, history.text);
+        if (history.parseError) throw new Error(history.parseError);
+        requireHistory(history.json, `event history ${event.eventID}`);
+        event.historyComplete = true;
+      } catch (error) {
+        recordFailure({
+          scope: "history",
+          eventID: event.eventID,
+          message: failureMessage(error),
+        });
+        if (error instanceof BandaiRequestError && error.auth) {
+          fatalError = error;
+        }
+      }
+      await writeManifest(false);
+      if (fatalError) break eventLoop;
+    }
+  }
+
+  await writeManifest(true);
+
+  return { manifest, complete: manifest.complete, fatalError };
+}

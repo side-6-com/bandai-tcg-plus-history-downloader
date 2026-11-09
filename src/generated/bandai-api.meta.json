@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "source": "../../../bandai-tcg-go/client/api.yaml",
+  "sourceHash": "b177717d5d026063006bde88bf8d17c9d95f3d3a26b6909227c09f24d085db6c",
+  "endpoints": [
+    "/api/user/my/event",
+    "/api/user/my/event/{eventID}",
+    "/api/user/event/{eventID}/history"
+  ],
+  "schemaCount": 21,
+  "parameterCount": 14
+}

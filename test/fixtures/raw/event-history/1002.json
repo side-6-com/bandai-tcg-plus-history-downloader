@@ -1,0 +1,70 @@
+{
+  "success": {
+    "code": 200,
+    "user": {
+      "rank": 3,
+      "match_point": "6"
+    },
+    "event": {
+      "draw_point": 0,
+      "series_title": "February Store Championship",
+      "series_type": 1,
+      "organizer_name": "Fixture Shop",
+      "organizer_id": 502,
+      "win_match_point": 3,
+      "game_win_count": 2,
+      "is_draw_enabled": false,
+      "team_count": 1
+    },
+    "rounds": [
+      {
+        "round_no": "1",
+        "table_no": "1",
+        "win_count": 0,
+        "lose_count": 2,
+        "draw_count": 0,
+        "match_point": 0,
+        "is_win": false,
+        "opponent_users": [
+          { "player_name": "Alpha", "membership_number": "0000000001", "image_url": "" }
+        ],
+        "is_both_win": false,
+        "is_both_lose": false,
+        "is_win_ascendance": false,
+        "is_user_data_hidden": false
+      },
+      {
+        "round_no": "2",
+        "table_no": "2",
+        "win_count": 2,
+        "lose_count": 0,
+        "draw_count": 0,
+        "match_point": 3,
+        "is_win": true,
+        "opponent_users": [
+          { "player_name": "Bravo", "membership_number": "0000000002", "image_url": "" }
+        ],
+        "is_both_win": false,
+        "is_both_lose": false,
+        "is_win_ascendance": false,
+        "is_user_data_hidden": false
+      },
+      {
+        "round_no": "3",
+        "table_no": "3",
+        "win_count": 2,
+        "lose_count": 1,
+        "draw_count": 0,
+        "match_point": 3,
+        "is_win": true,
+        "opponent_users": [
+          { "player_name": "Alpha", "membership_number": "0000000001", "image_url": "" }
+        ],
+        "is_both_win": false,
+        "is_both_lose": false,
+        "is_win_ascendance": false,
+        "is_user_data_hidden": false
+      }
+    ]
+  }
+}

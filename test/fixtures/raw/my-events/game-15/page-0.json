@@ -1,0 +1,32 @@
+{
+  "success": {
+    "code": 200,
+    "events": [
+      {
+        "id": 1001,
+        "game_title_id": "15",
+        "event_series_id": "7701",
+        "event_series_title": "January Shop Battle",
+        "organizer_id": 501,
+        "organizer_name": "Fixture Store",
+        "start_datetime": "2026-01-10T10:00:00",
+        "timezone": "Asia/Tokyo",
+        "status_id": 61,
+        "team_count": 1
+      },
+      {
+        "id": 1003,
+        "game_title_id": "15",
+        "event_series_id": "7703",
+        "event_series_title": "Empty Rounds",
+        "organizer_id": 501,
+        "organizer_name": "Fixture Store",
+        "start_datetime": "2026-02-20T19:00:00",
+        "timezone": "Asia/Tokyo",
+        "status_id": 61,
+        "team_count": 1
+      }
+    ],
+    "total": 2
+  }
+}

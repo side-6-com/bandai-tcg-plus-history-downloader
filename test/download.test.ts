@@ -1,0 +1,501 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { describe, expect, it } from "vitest";
+
+import { downloadHistory } from "../src/download";
+import type { FetchLike, HistoryStorage } from "../src/types";
+
+const fixtures = join(import.meta.dirname, "fixtures");
+
+class MemoryStorage implements HistoryStorage {
+  readonly files = new Map<string, string>();
+  readonly writes: Array<{ path: string; contents: string }> = [];
+
+  async writeText(path: string, contents: string): Promise<void> {
+    this.writes.push({ path, contents });
+    this.files.set(path, contents);
+  }
+}
+
+function fixture(path: string): string {
+  return readFileSync(join(fixtures, path), "utf8");
+}
+
+function jsonResponse(body: string, status = 200, headers: HeadersInit = {}): Response {
+  return new Response(body, {
+    status,
+    headers: { "Content-Type": "application/json", ...headers },
+  });
+}
+
+function fixtureFetch(calls: Request[] = []): FetchLike {
+  return async (request) => {
+    calls.push(request.clone());
+    const url = new URL(request.url);
+    if (url.pathname === "/api/user/my/event") {
+      const game = url.searchParams.get("game_title_id");
+      const page = url.searchParams.get("offset") === "0" ? "page-0" : null;
+      if (page) {
+        return jsonResponse(fixture(`raw/my-events/game-${game}/${page}.json`));
+      }
+    }
+    const detail = url.pathname.match(/^\/api\/user\/my\/event\/(\d+)$/);
+    if (detail) {
+      return jsonResponse(fixture(`raw/my-event-details/${detail[1]}.json`));
+    }
+    const history = url.pathname.match(/^\/api\/user\/event\/(\d+)\/history$/);
+    if (history) {
+      return jsonResponse(fixture(`raw/event-history/${history[1]}.json`));
+    }
+    throw new Error(`unmocked Bandai request: ${request.method} ${url.pathname}`);
+  };
+}
+
+const baseOptions = {
+  authToken: "fixture-token-value",
+  generation: "fixture-run",
+  config: { requestIntervalMs: 0, timeoutMs: 1_000 },
+};
+
+describe("downloadHistory", () => {
+  it("downloads both default games, dedupes events, and preserves raw responses", async () => {
+    const calls: Request[] = [];
+    const storage = new MemoryStorage();
+    const result = await downloadHistory({
+      ...baseOptions,
+      fetch: fixtureFetch(calls),
+      storage,
+    });
+
+    expect(result.complete).toBe(true);
+    expect(result.fatalError).toBeUndefined();
+    expect(result.manifest.schemaVersion).toBe(2);
+    expect(result.manifest.generation).toBe("fixture-run");
+    expect(result.manifest.config.gameTitleIDs).toEqual(["15", "16"]);
+    expect(result.manifest.counts).toMatchObject({
+      events: 4,
+      detailsComplete: 4,
+      historiesComplete: 4,
+      failures: 0,
+    });
+    expect(result.manifest.events.map((event) => event.eventID)).toEqual([
+      "1001",
+      "1002",
+      "1003",
+      "1004",
+    ]);
+
+    // The list query carries the required past-event and selected-tab flags.
+    const listRequest = calls.find((call) => new URL(call.url).pathname === "/api/user/my/event");
+    expect(listRequest).toBeDefined();
+    const listURL = new URL(listRequest!.url);
+    expect(listURL.searchParams.get("selected_tab")).toBe("3");
+    expect(listURL.searchParams.get("past_event_display_flg")).toBe("1");
+    expect(listURL.searchParams.get("limit")).toBe("100");
+
+    // The credential is passed verbatim and never serialized.
+    expect(listRequest!.headers.get("X-Authentication")).toBe("fixture-token-value");
+    const manifest = storage.files.get("manifest.json")!;
+    expect(manifest).not.toContain("fixture-token-value");
+    expect(storage.files.get("generations/fixture-run/raw/my-event-details/1001.json")).toBe(
+      fixture("raw/my-event-details/1001.json"),
+    );
+    expect(storage.files.get("generations/fixture-run/raw/event-history/1001.json")).toBe(
+      fixture("raw/event-history/1001.json"),
+    );
+
+    // The first write is an incomplete manifest, before any raw artifact.
+    expect(storage.writes[0].path).toBe("manifest.json");
+    const firstManifest = JSON.parse(storage.writes[0].contents);
+    expect(firstManifest.complete).toBe(false);
+    expect(firstManifest.events).toEqual([]);
+    expect(storage.writes[1].path).not.toBe("manifest.json");
+  });
+
+  it("is rerunnable with a fresh generation and no duplicate events", async () => {
+    const storage = new MemoryStorage();
+    const first = await downloadHistory({
+      ...baseOptions,
+      generation: "run-1",
+      fetch: fixtureFetch(),
+      storage,
+    });
+    const second = await downloadHistory({
+      ...baseOptions,
+      generation: "run-2",
+      fetch: fixtureFetch(),
+      storage,
+    });
+
+    expect(first.manifest.counts.events).toBe(4);
+    expect(second.manifest.counts.events).toBe(4);
+    expect(second.manifest.events.map((event) => event.eventID)).toEqual([
+      "1001",
+      "1002",
+      "1003",
+      "1004",
+    ]);
+    expect(new Set(second.manifest.events.map((event) => event.eventID)).size).toBe(4);
+    expect(first.manifest.generation).toBe("run-1");
+    expect(second.manifest.generation).toBe("run-2");
+    expect(first.manifest.events[0].detailRaw).toContain("generations/run-1/");
+    expect(second.manifest.events[0].detailRaw).toContain("generations/run-2/");
+    expect(first.manifest.events[0].detailRaw).not.toBe(second.manifest.events[0].detailRaw);
+    // Both generations remain on disk, but the published manifest points only
+    // at the newest one.
+    expect(storage.files.has("generations/run-1/raw/event-history/1001.json")).toBe(true);
+    expect(storage.files.has("generations/run-2/raw/event-history/1001.json")).toBe(true);
+    expect(storage.files.size).toBe(21);
+  });
+
+  it("honours repeatable game ids and tab/past overrides", async () => {
+    const calls: Request[] = [];
+    const result = await downloadHistory({
+      ...baseOptions,
+      fetch: fixtureFetch(calls),
+      storage: new MemoryStorage(),
+      config: {
+        requestIntervalMs: 0,
+        gameTitleIDs: [16],
+        selectedTab: 5,
+        pastEventDisplayFlag: "0",
+      },
+    });
+
+    expect(result.complete).toBe(true);
+    expect(result.manifest.config.gameTitleIDs).toEqual(["16"]);
+    expect(result.manifest.events.map((event) => event.eventID)).toEqual(["1002", "1004"]);
+    const listURL = new URL(
+      calls.find((call) => new URL(call.url).pathname === "/api/user/my/event")!.url,
+    );
+    expect(listURL.searchParams.get("selected_tab")).toBe("5");
+    expect(listURL.searchParams.get("past_event_display_flg")).toBe("0");
+  });
+
+  it("paginates until total and does not duplicate overlapping ids", async () => {
+    const calls: Request[] = [];
+    const storage = new MemoryStorage();
+    const fetchImpl: FetchLike = async (request) => {
+      calls.push(request.clone());
+      const url = new URL(request.url);
+      if (url.pathname === "/api/user/my/event") {
+        const offset = url.searchParams.get("offset");
+        const events = offset === "0"
+          ? [
+              { id: 1001, game_title_id: "15" },
+              { id: 1002, game_title_id: "15" },
+            ]
+          : [
+              { id: 1001, game_title_id: "15" },
+              { id: 1003, game_title_id: "15" },
+            ];
+        return jsonResponse(JSON.stringify({ success: { events, total: 3 } }));
+      }
+      const detail = url.pathname.match(/^\/api\/user\/my\/event\/(\d+)$/);
+      if (detail) {
+        return jsonResponse(JSON.stringify({ success: { event: { id: Number(detail[1]) } } }));
+      }
+      return jsonResponse(JSON.stringify({ success: { event: {}, rounds: [] } }));
+    };
+
+    const result = await downloadHistory({
+      ...baseOptions,
+      fetch: fetchImpl,
+      storage,
+      config: { requestIntervalMs: 0, gameTitleIDs: [15], pageLimit: 2 },
+    });
+
+    expect(result.complete).toBe(true);
+    expect(result.manifest.events.map((event) => event.eventID)).toEqual([
+      "1001",
+      "1002",
+      "1003",
+    ]);
+    expect(result.manifest.listPages).toHaveLength(2);
+    expect(
+      storage.files.has("generations/fixture-run/raw/my-events/game-15/page-1.json"),
+    ).toBe(true);
+    expect(calls.filter((call) => new URL(call.url).pathname === "/api/user/my/event")).toHaveLength(2);
+  });
+
+  it("fails a stalled pagination run instead of looping", async () => {
+    const fetchImpl: FetchLike = async (request) => {
+      const url = new URL(request.url);
+      if (url.pathname === "/api/user/my/event") {
+        const events = url.searchParams.get("offset") === "0"
+          ? [{ id: 1001 }, { id: 1002 }]
+          : [];
+        return jsonResponse(JSON.stringify({ success: { events, total: 5 } }));
+      }
+      return jsonResponse(JSON.stringify({ success: {} }));
+    };
+
+    const result = await downloadHistory({
+      ...baseOptions,
+      fetch: fetchImpl,
+      storage: new MemoryStorage(),
+      config: { requestIntervalMs: 0, gameTitleIDs: [15], pageLimit: 2 },
+    });
+
+    expect(result.complete).toBe(false);
+    expect(result.fatalError?.name).toBe("PaginationStalledError");
+    expect(result.manifest.failures[0].message).toContain("empty page");
+  });
+
+  it("fails when a non-empty page stops advancing", async () => {
+    const fetchImpl: FetchLike = async (request) => {
+      const url = new URL(request.url);
+      if (url.pathname === "/api/user/my/event") {
+        return jsonResponse(
+          JSON.stringify({ success: { events: [{ id: 1001 }, { id: 1002 }], total: 5 } }),
+        );
+      }
+      return jsonResponse(JSON.stringify({ success: {} }));
+    };
+
+    const result = await downloadHistory({
+      ...baseOptions,
+      fetch: fetchImpl,
+      storage: new MemoryStorage(),
+      config: { requestIntervalMs: 0, gameTitleIDs: [15], pageLimit: 2 },
+    });
+
+    expect(result.complete).toBe(false);
+    expect(result.fatalError?.message).toContain("stopped advancing");
+  });
+
+  it("retries transient errors and bounds Retry-After", async () => {
+    let listAttempts = 0;
+    const sleeps: number[] = [];
+    const fetchImpl: FetchLike = async (request) => {
+      const url = new URL(request.url);
+      if (url.pathname === "/api/user/my/event") {
+        listAttempts++;
+        if (listAttempts === 1) return jsonResponse("{}", 500);
+        if (listAttempts === 2) {
+          return jsonResponse("{}", 429, { "Retry-After": "10" });
+        }
+        return jsonResponse(JSON.stringify({ success: { events: [], total: 0 } }));
+      }
+      throw new Error("unexpected request");
+    };
+
+    const result = await downloadHistory({
+      ...baseOptions,
+      fetch: fetchImpl,
+      storage: new MemoryStorage(),
+      sleep: async (ms) => {
+        sleeps.push(ms);
+      },
+      config: {
+        requestIntervalMs: 0,
+        maxAttempts: 3,
+        maxRetryAfterMs: 1_500,
+        gameTitleIDs: [15],
+      },
+    });
+
+    expect(result.complete).toBe(true);
+    expect(listAttempts).toBe(3);
+    expect(sleeps).toContain(1_500);
+  });
+
+  it("stops immediately on an auth rejection without retrying details", async () => {
+    let requests = 0;
+    const fetchImpl: FetchLike = async () => {
+      requests++;
+      return jsonResponse(JSON.stringify({ error: "unauthorized" }), 401);
+    };
+
+    const result = await downloadHistory({
+      ...baseOptions,
+      fetch: fetchImpl,
+      storage: new MemoryStorage(),
+      config: { requestIntervalMs: 0, gameTitleIDs: [15] },
+    });
+
+    expect(result.complete).toBe(false);
+    expect(result.fatalError?.name).toBe("BandaiRequestError");
+    expect(requests).toBe(1);
+    expect(result.manifest.failures[0].message).toContain("rejected with HTTP 401");
+  });
+
+  it("gives up after max attempts", async () => {
+    let requests = 0;
+    const fetchImpl: FetchLike = async () => {
+      requests++;
+      return jsonResponse("{}", 500);
+    };
+
+    const result = await downloadHistory({
+      ...baseOptions,
+      fetch: fetchImpl,
+      storage: new MemoryStorage(),
+      config: { requestIntervalMs: 0, maxAttempts: 3, gameTitleIDs: [15] },
+    });
+
+    expect(result.complete).toBe(false);
+    expect(requests).toBe(3);
+  });
+
+  it("marks malformed JSON incomplete and preserves the raw list page", async () => {
+    const storage = new MemoryStorage();
+    const fetchImpl: FetchLike = async () =>
+      new Response("{not json", { status: 200, headers: { "Content-Type": "application/json" } });
+
+    const result = await downloadHistory({
+      ...baseOptions,
+      fetch: fetchImpl,
+      storage,
+      config: { requestIntervalMs: 0, gameTitleIDs: [15] },
+    });
+
+    expect(result.complete).toBe(false);
+    expect(result.manifest.failures[0].message).toContain("malformed JSON");
+    expect(
+      storage.files.get("generations/fixture-run/raw/my-events/game-15/page-0.json"),
+    ).toBe("{not json");
+  });
+
+  it("still fetches history when a detail fails, and reports the run incomplete", async () => {
+    const storage = new MemoryStorage();
+    const calls: Request[] = [];
+    const fetchImpl: FetchLike = async (request) => {
+      calls.push(request.clone());
+      const url = new URL(request.url);
+      if (url.pathname === "/api/user/my/event") {
+        return jsonResponse(JSON.stringify({ success: { events: [{ id: 1001 }], total: 1 } }));
+      }
+      if (url.pathname === "/api/user/my/event/1001") return jsonResponse("{}", 500);
+      return jsonResponse(JSON.stringify({ success: { event: {}, rounds: [] } }));
+    };
+
+    const result = await downloadHistory({
+      ...baseOptions,
+      fetch: fetchImpl,
+      storage,
+      config: { requestIntervalMs: 0, maxAttempts: 1, gameTitleIDs: [15] },
+    });
+
+    expect(result.complete).toBe(false);
+    expect(result.manifest.events[0]).toMatchObject({
+      detailComplete: false,
+      historyComplete: true,
+    });
+    expect(
+      storage.files.has("generations/fixture-run/raw/event-history/1001.json"),
+    ).toBe(true);
+    expect(calls.some((call) => new URL(call.url).pathname === "/api/user/event/1001/history")).toBe(true);
+  });
+
+  it("marks a detail without success.event incomplete and still keeps the raw body", async () => {
+    const storage = new MemoryStorage();
+    const fetchImpl: FetchLike = async (request) => {
+      const url = new URL(request.url);
+      if (url.pathname === "/api/user/my/event") {
+        return jsonResponse(JSON.stringify({ success: { events: [{ id: 1001 }], total: 1 } }));
+      }
+      if (url.pathname === "/api/user/my/event/1001") {
+        return jsonResponse(JSON.stringify({ success: { code: 200 } }));
+      }
+      return jsonResponse(JSON.stringify({ success: { event: {}, rounds: [] } }));
+    };
+
+    const result = await downloadHistory({
+      ...baseOptions,
+      fetch: fetchImpl,
+      storage,
+      config: { requestIntervalMs: 0, gameTitleIDs: [15] },
+    });
+
+    expect(result.complete).toBe(false);
+    expect(result.manifest.events[0]).toMatchObject({
+      detailComplete: false,
+      historyComplete: true,
+    });
+    expect(result.manifest.failures[0].message).toContain("success.event");
+    expect(
+      storage.files.has("generations/fixture-run/raw/my-event-details/1001.json"),
+    ).toBe(true);
+  });
+
+  it("marks a history without success.rounds incomplete", async () => {
+    const fetchImpl: FetchLike = async (request) => {
+      const url = new URL(request.url);
+      if (url.pathname === "/api/user/my/event") {
+        return jsonResponse(JSON.stringify({ success: { events: [{ id: 1001 }], total: 1 } }));
+      }
+      if (url.pathname === "/api/user/my/event/1001") {
+        return jsonResponse(JSON.stringify({ success: { event: { id: 1001 } } }));
+      }
+      return jsonResponse(JSON.stringify({ success: { event: { series_title: "x" } } }));
+    };
+
+    const result = await downloadHistory({
+      ...baseOptions,
+      fetch: fetchImpl,
+      storage: new MemoryStorage(),
+      config: { requestIntervalMs: 0, gameTitleIDs: [15] },
+    });
+
+    expect(result.complete).toBe(false);
+    expect(result.manifest.events[0]).toMatchObject({
+      detailComplete: true,
+      historyComplete: false,
+    });
+    expect(result.manifest.failures[0].message).toContain("success.rounds");
+  });
+
+  it("gives each run a unique generation when none is supplied", async () => {
+    const storage = new MemoryStorage();
+    const first = await downloadHistory({
+      ...baseOptions,
+      generation: undefined,
+      fetch: fixtureFetch(),
+      storage,
+    });
+    const second = await downloadHistory({
+      ...baseOptions,
+      generation: undefined,
+      fetch: fixtureFetch(),
+      storage,
+    });
+
+    expect(first.manifest.generation).not.toBe(second.manifest.generation);
+    expect(first.manifest.events[0].detailRaw).not.toBe(second.manifest.events[0].detailRaw);
+    expect(storage.writes[0].path).toBe("manifest.json");
+    expect(JSON.parse(storage.writes[0].contents).complete).toBe(false);
+  });
+
+  it("completes an empty account with zero events", async () => {
+    const fetchImpl: FetchLike = async () =>
+      jsonResponse(JSON.stringify({ success: { events: [], total: 0 } }));
+
+    const result = await downloadHistory({
+      ...baseOptions,
+      fetch: fetchImpl,
+      storage: new MemoryStorage(),
+      config: { requestIntervalMs: 0, gameTitleIDs: [15] },
+    });
+
+    expect(result.complete).toBe(true);
+    expect(result.manifest.counts.events).toBe(0);
+    expect(result.manifest.failures).toEqual([]);
+  });
+});
+
+describe("generated contract", () => {
+  it("keeps only the three history endpoints and their reachable schemas", () => {
+    const spec = JSON.parse(fixture("../../src/generated/bandai-api.openapi.json"));
+    expect(Object.keys(spec.paths)).toEqual([
+      "/api/user/my/event",
+      "/api/user/my/event/{eventID}",
+      "/api/user/event/{eventID}/history",
+    ]);
+    expect(spec.components.schemas.UserEventHistoryGetResponse).toBeDefined();
+    expect(spec.components.schemas.UserMyEventGetResponse).toBeDefined();
+    expect(spec.components.schemas.UserMyEventListSuccessResponse).toBeDefined();
+    expect(spec.components.schemas.UserEventListSuccessResponse).toBeUndefined();
+  });
+});

@@ -1,0 +1,21 @@
+{
+  "success": {
+    "code": 200,
+    "user": {
+      "rank": 7,
+      "match_point": "0"
+    },
+    "event": {
+      "draw_point": 0,
+      "series_title": "Empty Rounds",
+      "series_type": 1,
+      "organizer_name": "Fixture Store",
+      "organizer_id": 501,
+      "win_match_point": 3,
+      "game_win_count": 0,
+      "is_draw_enabled": false,
+      "team_count": 1
+    },
+    "rounds": []
+  }
+}

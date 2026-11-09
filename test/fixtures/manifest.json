@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 2,
+  "generator": "bandai-tcg-api-importer/2",
+  "generation": "fixture",
+  "generatedAt": "2026-05-01T00:00:00.000Z",
+  "complete": true,
+  "source": {
+    "baseURL": "https://api.bandai-tcg-plus.com",
+    "endpoints": [
+      "/api/user/my/event",
+      "/api/user/my/event/{eventID}",
+      "/api/user/event/{eventID}/history"
+    ],
+    "apiSpecHash": "b177717d5d026063006bde88bf8d17c9d95f3d3a26b6909227c09f24d085db6c"
+  },
+  "config": {
+    "gameTitleIDs": ["15", "16"],
+    "selectedTab": 3,
+    "pastEventDisplayFlag": "1",
+    "pageLimit": 100,
+    "requestIntervalMs": 1000,
+    "timeoutMs": 30000,
+    "maxAttempts": 3
+  },
+  "counts": {
+    "events": 4,
+    "detailsComplete": 4,
+    "historiesComplete": 4,
+    "failures": 0
+  },
+  "listPages": [
+    {
+      "gameTitleID": "15",
+      "offset": 0,
+      "limit": 100,
+      "raw": "raw/my-events/game-15/page-0.json",
+      "fetchedAt": "2026-05-01T00:00:00.000Z"
+    },
+    {
+      "gameTitleID": "16",
+      "offset": 0,
+      "limit": 100,
+      "raw": "raw/my-events/game-16/page-0.json",
+      "fetchedAt": "2026-05-01T00:00:00.000Z"
+    }
+  ],
+  "events": [
+    {
+      "eventID": "1001",
+      "listGameTitleIDs": ["15"],
+      "detailRaw": "raw/my-event-details/1001.json",
+      "historyRaw": "raw/event-history/1001.json",
+      "detailComplete": true,
+      "historyComplete": true,
+      "source": "bandai-tcg-plus"
+    },
+    {
+      "eventID": "1002",
+      "listGameTitleIDs": ["16"],
+      "detailRaw": "raw/my-event-details/1002.json",
+      "historyRaw": "raw/event-history/1002.json",
+      "detailComplete": true,
+      "historyComplete": true,
+      "source": "bandai-tcg-plus"
+    },
+    {
+      "eventID": "1003",
+      "listGameTitleIDs": ["15"],
+      "detailRaw": "raw/my-event-details/1003.json",
+      "historyRaw": "raw/event-history/1003.json",
+      "detailComplete": true,
+      "historyComplete": true,
+      "source": "bandai-tcg-plus"
+    },
+    {
+      "eventID": "1004",
+      "listGameTitleIDs": ["16"],
+      "detailRaw": "raw/my-event-details/1004.json",
+      "historyRaw": "raw/event-history/1004.json",
+      "detailComplete": true,
+      "historyComplete": true,
+      "source": "bandai-tcg-plus"
+    }
+  ],
+  "failures": []
+}

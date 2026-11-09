@@ -1,0 +1,21 @@
+{
+  "success": {
+    "code": 200,
+    "event": {
+      "id": 1002,
+      "game_title_id": "16",
+      "game_title": "GUNDAM CARD GAME",
+      "event_series_title": "February Store Championship",
+      "event_series_id": "7702",
+      "organizer_id": 502,
+      "organizer_name": "Fixture Shop",
+      "organizer_type": 1,
+      "start_datetime": "2026-02-02T18:00:00",
+      "timezone": "America/Los_Angeles",
+      "country_code": "US",
+      "status_id": 61,
+      "team_count": 1,
+      "event_format": 1
+    }
+  }
+}

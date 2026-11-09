@@ -1,0 +1,32 @@
+{
+  "success": {
+    "code": 200,
+    "events": [
+      {
+        "id": 1002,
+        "game_title_id": "16",
+        "event_series_id": "7702",
+        "event_series_title": "February Store Championship",
+        "organizer_id": 502,
+        "organizer_name": "Fixture Shop",
+        "start_datetime": "2026-02-02T18:00:00",
+        "timezone": "America/Los_Angeles",
+        "status_id": 61,
+        "team_count": 1
+      },
+      {
+        "id": 1004,
+        "game_title_id": "16",
+        "event_series_id": "7704",
+        "event_series_title": "3v3 Team Battle",
+        "organizer_id": 503,
+        "organizer_name": "Team Store",
+        "start_datetime": "2026-03-05T12:00:00",
+        "timezone": "America/Los_Angeles",
+        "status_id": 61,
+        "team_count": 3
+      }
+    ],
+    "total": 2
+  }
+}

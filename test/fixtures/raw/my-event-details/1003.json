@@ -1,0 +1,21 @@
+{
+  "success": {
+    "code": 200,
+    "event": {
+      "id": 1003,
+      "game_title_id": "15",
+      "game_title": "GUNDAM CARD GAME",
+      "event_series_title": "Empty Rounds",
+      "event_series_id": "7703",
+      "organizer_id": 501,
+      "organizer_name": "Fixture Store",
+      "organizer_type": 1,
+      "start_datetime": "2026-02-20T19:00:00",
+      "timezone": "Asia/Tokyo",
+      "country_code": "JP",
+      "status_id": 61,
+      "team_count": 1,
+      "event_format": 1
+    }
+  }
+}

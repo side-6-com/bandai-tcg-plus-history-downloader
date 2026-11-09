@@ -1,0 +1,37 @@
+{
+  "success": {
+    "code": 200,
+    "event": {
+      "id": 1001,
+      "game_title_id": "15",
+      "game_title": "GUNDAM CARD GAME",
+      "event_series_title": "January Shop Battle",
+      "event_series_id": "7701",
+      "organizer_id": 501,
+      "organizer_name": "Fixture Store",
+      "organizer_type": 1,
+      "start_datetime": "2026-01-10T10:00:00",
+      "timezone": "Asia/Tokyo",
+      "country_code": "JP",
+      "status_id": 61,
+      "team_count": 1,
+      "event_format": 1
+    },
+    "team": {
+      "id": 9001,
+      "display_id": "TEAM-9001",
+      "users": [
+        {
+          "membership_number": "0000000099",
+          "player_name": "Fixture Owner",
+          "own": true
+        },
+        {
+          "membership_number": "0000000100",
+          "player_name": "Fixture Teammate",
+          "own": false
+        }
+      ]
+    }
+  }
+}

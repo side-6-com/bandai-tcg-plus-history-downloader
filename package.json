@@ -1,0 +1,27 @@
+{
+  "name": "@side6/bandai-tcg-api-importer",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "26.x"
+  },
+  "scripts": {
+    "download": "tsx src/node/cli.ts download",
+    "generate-types": "node scripts/generate-api-types.mjs",
+    "test": "vitest run",
+    "tsc": "tsc --noEmit",
+    "lint": "oxlint . --ignore-pattern 'src/generated/*'"
+  },
+  "dependencies": {
+    "openapi-fetch": "^0.15.0"
+  },
+  "devDependencies": {
+    "@types/node": "^25.9.9",
+    "openapi-typescript": "^7.9.1",
+    "tsx": "^4.23.15",
+    "typescript": "5.9.3",
+    "vitest": "^5.0.5",
+    "yaml": "^2.8.1"
+  }
+}
