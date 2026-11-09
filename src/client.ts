@@ -242,7 +242,9 @@ export class BandaiApiClient {
 
   private async waitForSlot(): Promise<void> {
     const elapsed = this.now() - this.state.lastRequestAt;
-    const remaining = this.config.requestIntervalMs - elapsed;
+    // Add 100 ms of jitter (80–120 ms) to the configured minimum interval.
+    const jitterMs = 80 + Math.floor(Math.random() * 41);
+    const remaining = this.config.requestIntervalMs + jitterMs - elapsed;
     if (Number.isFinite(remaining) && remaining > 0) {
       await this.sleep(remaining);
     }
