@@ -117,6 +117,11 @@ function failureMessage(error: unknown): string {
   return errorMessage(error);
 }
 
+function formatResponse(response: RawHttpResponse): string {
+  if (response.parseError || response.json === undefined) return response.text;
+  return `${JSON.stringify(response.json, null, 2)}\n`;
+}
+
 export async function downloadHistory(
   options: DownloadOptions,
 ): Promise<DownloadResult> {
@@ -255,7 +260,7 @@ export async function downloadHistory(
       }
 
       const rawPath = `${generationRoot}/raw/my-events/game-${gameTitleID}/page-${pageIndex}.json`;
-      await options.storage.writeText(rawPath, response.text);
+      await options.storage.writeText(rawPath, formatResponse(response));
       listPages.push({
         gameTitleID: String(gameTitleID),
         offset,
@@ -369,7 +374,10 @@ export async function downloadHistory(
       );
       try {
         const detail = await client.getMyEvent(event.eventID);
-        await options.storage.writeText(event.detailRaw, detail.text);
+        await options.storage.writeText(
+          event.detailRaw,
+          formatResponse(detail),
+        );
         if (detail.parseError) throw new Error(detail.parseError);
         requireDetail(detail.json, `my-event detail ${event.eventID}`);
         event.detailComplete = true;
@@ -391,7 +399,10 @@ export async function downloadHistory(
       );
       try {
         const history = await client.getEventHistory(event.eventID);
-        await options.storage.writeText(event.historyRaw, history.text);
+        await options.storage.writeText(
+          event.historyRaw,
+          formatResponse(history),
+        );
         if (history.parseError) throw new Error(history.parseError);
         requireHistory(history.json, `event history ${event.eventID}`);
         event.historyComplete = true;
