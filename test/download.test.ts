@@ -389,6 +389,42 @@ describe("downloadHistory", () => {
     expect(calls.some((call) => new URL(call.url).pathname === "/api/user/event/1001/history")).toBe(true);
   });
 
+  it("replaces a previous complete manifest with an incomplete one when a new run fails before writing raw files", async () => {
+    const storage = new MemoryStorage();
+    const complete = await downloadHistory({
+      ...baseOptions,
+      generation: "complete-run",
+      fetch: fixtureFetch(),
+      storage,
+    });
+    expect(complete.complete).toBe(true);
+
+    const failed = await downloadHistory({
+      ...baseOptions,
+      generation: "failed-run",
+      fetch: async () => {
+        throw new Error("network died");
+      },
+      storage,
+      config: { requestIntervalMs: 0, maxAttempts: 1, gameTitleIDs: [15] },
+    });
+
+    expect(failed.complete).toBe(false);
+    expect(failed.manifest.generation).toBe("failed-run");
+    expect(failed.manifest.events).toEqual([]);
+    expect(failed.manifest.failures.length).toBeGreaterThan(0);
+    const published = JSON.parse(storage.files.get("manifest.json")!);
+    expect(published.generation).toBe("failed-run");
+    expect(published.complete).toBe(false);
+    // The old complete generation is untouched, but the manifest no longer
+    // points at it.
+    expect(storage.files.has("generations/complete-run/raw/event-history/1001.json")).toBe(
+      true,
+    );
+    expect(storage.writes[0].path).toBe("manifest.json");
+    expect(JSON.parse(storage.writes[0].contents).complete).toBe(false);
+  });
+
   it("marks a detail without success.event incomplete and still keeps the raw body", async () => {
     const storage = new MemoryStorage();
     const fetchImpl: FetchLike = async (request) => {
