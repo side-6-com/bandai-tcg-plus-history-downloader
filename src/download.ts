@@ -153,9 +153,20 @@ export async function downloadHistory(
 
   const orderedEvents = () =>
     [...events.values()].sort((a, b) => {
+      const leftStart = a.startAt ? Date.parse(a.startAt) : Number.NaN;
+      const rightStart = b.startAt ? Date.parse(b.startAt) : Number.NaN;
+      if (
+        Number.isFinite(leftStart) &&
+        Number.isFinite(rightStart) &&
+        leftStart !== rightStart
+      ) {
+        return rightStart - leftStart;
+      }
+      if (Number.isFinite(leftStart) && !Number.isFinite(rightStart)) return -1;
+      if (!Number.isFinite(leftStart) && Number.isFinite(rightStart)) return 1;
       const left = Number(a.eventID);
       const right = Number(b.eventID);
-      return left - right || a.eventID.localeCompare(b.eventID);
+      return right - left || b.eventID.localeCompare(a.eventID);
     });
 
   const gameIDs = [...config.gameTitleIDs].sort((a, b) => a - b);
@@ -332,6 +343,10 @@ export async function downloadHistory(
         } else {
           events.set(id, {
             eventID: id,
+            ...(typeof record?.start_datetime === "string" &&
+            Number.isFinite(Date.parse(record.start_datetime))
+              ? { startAt: record.start_datetime }
+              : {}),
             listGameTitleIDs: [String(gameTitleID)],
             detailRaw: `${generationRoot}/raw/my-event-details/${id}.json`,
             historyRaw: `${generationRoot}/raw/event-history/${id}.json`,

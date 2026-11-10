@@ -136,6 +136,7 @@ export interface ManifestListPage {
 
 export interface ManifestEvent {
   eventID: string;
+  startAt?: string;
   listGameTitleIDs: string[];
   detailRaw: string;
   historyRaw: string;
