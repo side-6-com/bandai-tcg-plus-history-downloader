@@ -151,7 +151,9 @@ export async function downloadHistory(
     failures.push(failure);
   };
 
-  const orderedEvents = () =>
+  // Details are fetched newest-first so a cancelled run prioritizes recent
+  // events, while the manifest stays sorted ascending by event id.
+  const fetchOrderEvents = () =>
     [...events.values()].sort((a, b) => {
       const leftStart = a.startAt ? Date.parse(a.startAt) : Number.NaN;
       const rightStart = b.startAt ? Date.parse(b.startAt) : Number.NaN;
@@ -167,6 +169,13 @@ export async function downloadHistory(
       const left = Number(a.eventID);
       const right = Number(b.eventID);
       return right - left || b.eventID.localeCompare(a.eventID);
+    });
+
+  const orderedEvents = () =>
+    [...events.values()].sort((a, b) => {
+      const left = Number(a.eventID);
+      const right = Number(b.eventID);
+      return left - right || a.eventID.localeCompare(b.eventID);
     });
 
   const gameIDs = [...config.gameTitleIDs].sort((a, b) => a - b);
@@ -380,7 +389,7 @@ export async function downloadHistory(
     }
   }
 
-  const eventsToFetch = orderedEvents();
+  const eventsToFetch = fetchOrderEvents();
 
   if (!fatalError) {
     eventLoop: for (const [eventIndex, event] of eventsToFetch.entries()) {

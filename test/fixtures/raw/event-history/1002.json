@@ -26,7 +26,11 @@
         "match_point": 0,
         "is_win": false,
         "opponent_users": [
-          { "player_name": "Alpha", "membership_number": "0000000001", "image_url": "" }
+          {
+            "player_name": "Alpha",
+            "membership_number": "0000000001",
+            "image_url": ""
+          }
         ],
         "is_both_win": false,
         "is_both_lose": false,
@@ -42,7 +46,11 @@
         "match_point": 3,
         "is_win": true,
         "opponent_users": [
-          { "player_name": "Bravo", "membership_number": "0000000002", "image_url": "" }
+          {
+            "player_name": "Bravo",
+            "membership_number": "0000000002",
+            "image_url": ""
+          }
         ],
         "is_both_win": false,
         "is_both_lose": false,
@@ -58,7 +66,11 @@
         "match_point": 3,
         "is_win": true,
         "opponent_users": [
-          { "player_name": "Alpha", "membership_number": "0000000001", "image_url": "" }
+          {
+            "player_name": "Alpha",
+            "membership_number": "0000000001",
+            "image_url": ""
+          }
         ],
         "is_both_win": false,
         "is_both_lose": false,
