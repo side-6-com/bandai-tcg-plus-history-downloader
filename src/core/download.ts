@@ -281,6 +281,7 @@ export async function downloadHistory(options: DownloadOptions): Promise<Downloa
   pageLoop: for (const gameTitleID of gameIDs) {
     let offset = 0;
     let pageIndex = 0;
+    let previousPageKey: string | null = null;
     let total: number | null = null;
 
     for (;;) {
@@ -368,7 +369,7 @@ export async function downloadHistory(options: DownloadOptions): Promise<Downloa
         break;
       }
 
-      let added = 0;
+      const pageIds: string[] = [];
       for (const rawEvent of parsed.events) {
         const record = object(rawEvent);
         const id = numericID(record?.id);
@@ -391,6 +392,7 @@ export async function downloadHistory(options: DownloadOptions): Promise<Downloa
               : {}),
           });
         }
+        pageIds.push(id);
         const existing = events.get(id);
         if (existing) {
           if (!existing.listGameTitleIDs.includes(String(gameTitleID))) {
@@ -411,7 +413,6 @@ export async function downloadHistory(options: DownloadOptions): Promise<Downloa
             historyComplete: false,
             source: SOURCE,
           });
-          added++;
         }
       }
 
@@ -423,7 +424,13 @@ export async function downloadHistory(options: DownloadOptions): Promise<Downloa
       if (total !== null && offset >= total) break;
       if (total === null && parsed.events.length < config.pageLimit) break;
 
-      if (added === 0 && total !== null && offset < total) {
+      // A server that ignores the offset returns the same page again. Events
+      // already known (earlier game, or a resumed run) are normal, so only a
+      // page identical to the previous one counts as stalled.
+      const pageKey = pageIds.join(",");
+      const repeated = pageKey === previousPageKey;
+      previousPageKey = pageKey;
+      if (repeated && total !== null && offset < total) {
         fatalError = new PaginationStalledError(
           `my-event list for game ${gameTitleID} stopped advancing at offset ${offset} of ${total}`,
         );

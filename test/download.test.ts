@@ -756,3 +756,53 @@ describe("resuming a download", () => {
     ).rejects.toThrow(/schema version/);
   });
 });
+
+describe("event list pages whose events are already known", () => {
+  const ids = [1001, 1002, 1003, 1004];
+  /** Paged list: every game returns the same four events, two per page. */
+  const pagedFetch: FetchLike = async (request) => {
+    const url = new URL(request.url);
+    if (url.pathname === "/api/user/my/event") {
+      const offset = Number(url.searchParams.get("offset"));
+      const events = ids.slice(offset, offset + 2).map((id) => ({ id }));
+      return jsonResponse(JSON.stringify({ success: { events, total: ids.length } }));
+    }
+    if (url.pathname.match(/^\/api\/user\/my\/event\/(\d+)$/)) {
+      return jsonResponse(fixture("raw/my-event-details/1001.json"));
+    }
+    if (url.pathname.match(/^\/api\/user\/event\/\d+\/history$/)) {
+      return jsonResponse(fixture("raw/event-history/1001.json"));
+    }
+    return jsonResponse("{}", 404);
+  };
+  const config = { requestIntervalMs: 0, pageLimit: 2, fetchDecks: false };
+
+  it("does not mistake a page of known events for a stalled list (second game)", async () => {
+    const result = await downloadHistory({
+      ...baseOptions,
+      fetch: pagedFetch,
+      storage: new MemoryStorage(),
+      config,
+    });
+    expect(result.fatalError).toBeUndefined();
+    expect(result.manifest.counts.events).toBe(4);
+    expect(result.manifest.events[0].listGameTitleIDs).toEqual(["15", "16"]);
+  });
+
+  it("resumes a multi-page list instead of reporting it stalled", async () => {
+    const storage = new MemoryStorage();
+    const first = await downloadHistory({ ...baseOptions, fetch: pagedFetch, storage, config });
+    expect(first.complete).toBe(true);
+
+    const second = await downloadHistory({
+      ...baseOptions,
+      fetch: pagedFetch,
+      storage,
+      config,
+      resumeFrom: JSON.parse(storage.files.get("manifest.json")!),
+    });
+    expect(second.fatalError).toBeUndefined();
+    expect(second.complete).toBe(true);
+    expect(second.manifest.failures).toEqual([]);
+  });
+});
