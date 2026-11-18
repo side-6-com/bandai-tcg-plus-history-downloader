@@ -118,6 +118,11 @@ export interface DownloadOptions {
    * random suffix. Tests may pass a fixed value; it must be a safe path segment.
    */
   generation?: string;
+  /**
+   * Continue a previous run: reuse its generation and skip every step it
+   * already completed. The storage must still hold that run's files.
+   */
+  resumeFrom?: HistoryManifest;
 }
 
 export type DownloadProgress =

@@ -53,6 +53,7 @@ function fixtureFetch(calls: Request[] = []): FetchLike {
       // Only 1001 registered a deck; 1002 answers 200 without registered_deck; the rest 404.
       if (deck[1] === "1001") return jsonResponse(fixture("raw/event-decks/1001.json"));
       if (deck[1] === "1002") return jsonResponse(fixture("raw/event-decks/none.json"));
+      if (deck[1] === "1004") return jsonResponse(fixture("raw/event-decks/claimed-registered.json"));
       return jsonResponse(JSON.stringify({ error: { code: 404 } }), 404);
     }
     throw new Error(`unmocked Bandai request: ${request.method} ${url.pathname}`);
@@ -153,7 +154,7 @@ describe("downloadHistory", () => {
     // at the newest one.
     expect(storage.files.has("generations/run-1/raw/event-history/1001.json")).toBe(true);
     expect(storage.files.has("generations/run-2/raw/event-history/1001.json")).toBe(true);
-    expect(storage.files.size).toBe(23);
+    expect(storage.files.size).toBe(25);
   });
 
   it("honours repeatable game ids and tab/past overrides", async () => {
@@ -613,8 +614,12 @@ describe("registered decklists", () => {
     expect(byID.get("1003")?.deckFlags).toBeUndefined();
     for (const id of ["1002", "1003", "1004"]) {
       expect(byID.get(id)?.deck).toBe("none");
-      expect(byID.get(id)?.deckRaw).toBeUndefined();
     }
+    expect(byID.get("1002")?.deckRaw).toBeUndefined();
+    expect(byID.get("1003")?.deckRaw).toBeUndefined();
+    // 1004 claims a registration (is_deck_register) without registered_deck:
+    // the body is kept so the disagreement can be investigated.
+    expect(byID.get("1004")?.deckRaw).toBe("generations/fixture-run/raw/event-decks/1004.json");
     const saved = storage.files.get("generations/fixture-run/raw/event-decks/1001.json")!;
     expect(JSON.parse(saved).success.registered_deck.deck_name).toBe("Fixture Deck");
   });
@@ -654,5 +659,100 @@ describe("registered decklists", () => {
     expect(calls.some((c) => new URL(c.url).pathname.includes("/event/deck/"))).toBe(false);
     expect(result.manifest.events.every((e) => e.deck === undefined)).toBe(true);
     expect(result.manifest.counts.decksSaved).toBe(0);
+  });
+});
+
+describe("resuming a download", () => {
+  const fixed = { now: () => 1_800_000_000_000 };
+
+  it("requests only the missing steps and ends identical to an uninterrupted run", async () => {
+    const inner = fixtureFetch();
+    const flaky: FetchLike = async (request) => {
+      const path = new URL(request.url).pathname;
+      if (path === "/api/user/event/1003/history" || path === "/api/user/event/deck/1002") {
+        return jsonResponse("{}", 500);
+      }
+      return inner(request);
+    };
+    const storage = new MemoryStorage();
+    const first = await downloadHistory({
+      ...baseOptions,
+      ...fixed,
+      fetch: flaky,
+      storage,
+      config: { requestIntervalMs: 0, maxAttempts: 1 },
+    });
+    expect(first.complete).toBe(false);
+    expect(first.manifest.failures.map((f) => f.scope).sort()).toEqual(["deck", "history"]);
+
+    // Simulate persistence: the manifest is read back from storage.
+    const saved = JSON.parse(storage.files.get("manifest.json")!);
+    const calls: Request[] = [];
+    const second = await downloadHistory({
+      ...baseOptions,
+      ...fixed,
+      fetch: fixtureFetch(calls),
+      storage,
+      resumeFrom: saved,
+    });
+
+    const paths = calls
+      .map((c) => new URL(c.url).pathname)
+      .filter((p) => !p.startsWith("/api/user/my/event"))
+      .sort();
+    expect(paths).toEqual(["/api/user/event/1003/history", "/api/user/event/deck/1002"]);
+    // The list pages are fetched again so new events are noticed.
+    expect(calls.some((c) => new URL(c.url).pathname === "/api/user/my/event")).toBe(true);
+
+    expect(second.complete).toBe(true);
+    expect(second.manifest.generation).toBe("fixture-run");
+    expect(second.manifest.failures).toEqual([]);
+
+    const fresh = new MemoryStorage();
+    await downloadHistory({ ...baseOptions, ...fixed, fetch: fixtureFetch(), storage: fresh });
+    expect([...storage.files.keys()].sort()).toEqual([...fresh.files.keys()].sort());
+    for (const [path, contents] of fresh.files) {
+      if (path === "manifest.json") {
+        // Same content; key order differs for fields set on a resumed event.
+        expect(JSON.parse(storage.files.get(path)!)).toEqual(JSON.parse(contents));
+      } else {
+        expect(storage.files.get(path), path).toBe(contents);
+      }
+    }
+  });
+
+  it("does not trust raw paths recorded in the saved manifest", async () => {
+    const storage = new MemoryStorage();
+    await downloadHistory({
+      ...baseOptions,
+      ...fixed,
+      fetch: fixtureFetch(),
+      storage,
+      config: { requestIntervalMs: 0, fetchDecks: false },
+    });
+    const saved = JSON.parse(storage.files.get("manifest.json")!);
+    saved.events[0].detailRaw = "../../escape.json";
+    saved.events[0].detailComplete = false;
+    const resumed = new MemoryStorage();
+    await downloadHistory({
+      ...baseOptions,
+      ...fixed,
+      fetch: fixtureFetch(),
+      storage: resumed,
+      resumeFrom: saved,
+      config: { requestIntervalMs: 0, fetchDecks: false },
+    });
+    expect([...resumed.files.keys()].every((p) => !p.includes(".."))).toBe(true);
+  });
+
+  it("rejects a manifest of another schema version", async () => {
+    await expect(
+      downloadHistory({
+        ...baseOptions,
+        fetch: fixtureFetch(),
+        storage: new MemoryStorage(),
+        resumeFrom: { schemaVersion: 1 } as never,
+      }),
+    ).rejects.toThrow(/schema version/);
   });
 });

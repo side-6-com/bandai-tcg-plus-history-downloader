@@ -24,9 +24,7 @@ function randomSuffix(): string {
   const crypto = globalThis.crypto;
   if (crypto?.getRandomValues) {
     const bytes = crypto.getRandomValues(new Uint8Array(6));
-    return [...bytes]
-      .map((byte) => byte.toString(16).padStart(2, "0"))
-      .join("");
+    return [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
   }
   return Math.random().toString(16).slice(2, 14).padEnd(12, "0");
 }
@@ -65,20 +63,14 @@ function totalOf(value: unknown): number | null {
   return null;
 }
 
-function requireSuccess(
-  payload: unknown,
-  label: string,
-): Record<string, unknown> {
+function requireSuccess(payload: unknown, label: string): Record<string, unknown> {
   const root = object(payload);
   const success = root && object(root.success);
   if (!success) throw new Error(`${label} returned no success object`);
   return success;
 }
 
-function requireDetail(
-  payload: unknown,
-  label: string,
-): Record<string, unknown> {
+function requireDetail(payload: unknown, label: string): Record<string, unknown> {
   const success = requireSuccess(payload, label);
   if (!object(success.event)) {
     throw new Error(`${label} returned no success.event object`);
@@ -86,10 +78,7 @@ function requireDetail(
   return success;
 }
 
-function requireHistory(
-  payload: unknown,
-  label: string,
-): Record<string, unknown> {
+function requireHistory(payload: unknown, label: string): Record<string, unknown> {
   const success = requireSuccess(payload, label);
   if (!object(success.event)) {
     throw new Error(`${label} returned no success.event object`);
@@ -108,9 +97,7 @@ function hasRegisteredDeck(payload: unknown): boolean {
   return !!(success && object(success.registered_deck));
 }
 
-function deckFlags(
-  payload: unknown,
-): { accepting?: boolean; registered?: boolean } | undefined {
+function deckFlags(payload: unknown): { accepting?: boolean; registered?: boolean } | undefined {
   const root = object(payload);
   const success = root && object(root.success);
   if (!success) return undefined;
@@ -147,15 +134,11 @@ function formatResponse(response: RawHttpResponse): string {
   return `${JSON.stringify(response.json, null, 2)}\n`;
 }
 
-export async function downloadHistory(
-  options: DownloadOptions,
-): Promise<DownloadResult> {
+export async function downloadHistory(options: DownloadOptions): Promise<DownloadResult> {
   const progress = options.onProgress ?? (() => {});
   const emit = options.onProgressEvent ?? (() => {});
   const config = resolveConfig(options.config);
-  const sleep =
-    options.sleep ??
-    ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+  const sleep = options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
   const now = options.now ?? Date.now;
   const client = new BandaiApiClient(
     config,
@@ -166,10 +149,13 @@ export async function downloadHistory(
     options.userAgent,
   );
 
-  const generation = createGeneration(now(), options.generation);
+  const resumeFrom = options.resumeFrom;
+  if (resumeFrom && resumeFrom.schemaVersion !== 2) {
+    throw new Error("cannot resume: unsupported manifest schema version");
+  }
+  const generation = createGeneration(now(), resumeFrom?.generation ?? options.generation);
   const generationRoot = `generations/${generation}`;
-  const deckRawPath = (eventID: string) =>
-    `${generationRoot}/raw/event-decks/${eventID}.json`;
+  const deckRawPath = (eventID: string) => `${generationRoot}/raw/event-decks/${eventID}.json`;
 
   const failures: FetchFailure[] = [];
   const listPages: ManifestListPage[] = [];
@@ -177,6 +163,27 @@ export async function downloadHistory(
   // Display-only labels from the list response. They stay out of the manifest
   // (whose shape is a cross-repo contract); the raw list pages hold them.
   const labels = new Map<string, { eventName?: string; organizerName?: string }>();
+
+  // Resuming continues the same generation: events whose steps already
+  // completed keep their files and are not requested again. Paths are rebuilt
+  // rather than trusted from the saved manifest, and failures are retried.
+  for (const saved of resumeFrom?.events ?? []) {
+    const id = numericID(saved.eventID);
+    if (!id) continue;
+    events.set(id, {
+      eventID: id,
+      ...(saved.startAt ? { startAt: saved.startAt } : {}),
+      listGameTitleIDs: [...saved.listGameTitleIDs],
+      detailRaw: `${generationRoot}/raw/my-event-details/${id}.json`,
+      historyRaw: `${generationRoot}/raw/event-history/${id}.json`,
+      detailComplete: saved.detailComplete === true,
+      historyComplete: saved.historyComplete === true,
+      ...(saved.deck === "saved" || saved.deck === "none" ? { deck: saved.deck } : {}),
+      ...(saved.deckRaw ? { deckRaw: deckRawPath(id) } : {}),
+      ...(saved.deckFlags ? { deckFlags: saved.deckFlags } : {}),
+      source: SOURCE,
+    });
+  }
   let fatalError: Error | undefined;
 
   const recordFailure = (failure: FetchFailure) => {
@@ -189,11 +196,7 @@ export async function downloadHistory(
     [...events.values()].sort((a, b) => {
       const leftStart = a.startAt ? Date.parse(a.startAt) : Number.NaN;
       const rightStart = b.startAt ? Date.parse(b.startAt) : Number.NaN;
-      if (
-        Number.isFinite(leftStart) &&
-        Number.isFinite(rightStart) &&
-        leftStart !== rightStart
-      ) {
+      if (Number.isFinite(leftStart) && Number.isFinite(rightStart) && leftStart !== rightStart) {
         return rightStart - leftStart;
       }
       if (Number.isFinite(leftStart) && !Number.isFinite(rightStart)) return -1;
@@ -257,28 +260,19 @@ export async function downloadHistory(
       !fatalError &&
       failures.length === 0 &&
       currentEvents.every(
-        (event) =>
-          event.detailComplete &&
-          event.historyComplete &&
-          event.deck !== "failed",
+        (event) => event.detailComplete && event.historyComplete && event.deck !== "failed",
       );
     manifest.counts = {
       events: currentEvents.length,
-      detailsComplete: currentEvents.filter((event) => event.detailComplete)
-        .length,
-      historiesComplete: currentEvents.filter((event) => event.historyComplete)
-        .length,
-      decksSaved: currentEvents.filter((event) => event.deck === "saved")
-        .length,
+      detailsComplete: currentEvents.filter((event) => event.detailComplete).length,
+      historiesComplete: currentEvents.filter((event) => event.historyComplete).length,
+      decksSaved: currentEvents.filter((event) => event.deck === "saved").length,
       failures: failures.length,
     };
     manifest.listPages = listPages;
     manifest.events = currentEvents;
     manifest.failures = failures;
-    await options.storage.writeText(
-      "manifest.json",
-      `${JSON.stringify(manifest, null, 2)}\n`,
-    );
+    await options.storage.writeText("manifest.json", `${JSON.stringify(manifest, null, 2)}\n`);
     return currentEvents;
   };
 
@@ -310,9 +304,7 @@ export async function downloadHistory(
         phase: "lists",
         gameTitleID,
         page: pageIndex + 1,
-        ...(total === null
-          ? {}
-          : { totalPages: Math.ceil(total / config.pageLimit) }),
+        ...(total === null ? {} : { totalPages: Math.ceil(total / config.pageLimit) }),
       });
       try {
         response = await client.listMyEvents(gameTitleID, offset);
@@ -352,8 +344,7 @@ export async function downloadHistory(
       }
 
       if (parsed.total !== null) total = parsed.total;
-      const totalPages =
-        total === null ? null : Math.ceil(total / config.pageLimit);
+      const totalPages = total === null ? null : Math.ceil(total / config.pageLimit);
       progress(
         `Downloaded event-list page ${pageIndex + 1}${totalPages === null ? " (total pages unknown)" : ` of ${totalPages}`} for game ${gameTitleID}: ${parsed.events.length} events.`,
       );
@@ -390,6 +381,16 @@ export async function downloadHistory(
           continue;
         }
 
+        if (!labels.has(id)) {
+          labels.set(id, {
+            ...(typeof record?.event_series_title === "string" && record.event_series_title !== ""
+              ? { eventName: record.event_series_title }
+              : {}),
+            ...(typeof record?.organizer_name === "string" && record.organizer_name !== ""
+              ? { organizerName: record.organizer_name }
+              : {}),
+          });
+        }
         const existing = events.get(id);
         if (existing) {
           if (!existing.listGameTitleIDs.includes(String(gameTitleID))) {
@@ -397,16 +398,6 @@ export async function downloadHistory(
             existing.listGameTitleIDs.sort();
           }
         } else {
-          labels.set(id, {
-            ...(typeof record?.event_series_title === "string" &&
-            record.event_series_title !== ""
-              ? { eventName: record.event_series_title }
-              : {}),
-            ...(typeof record?.organizer_name === "string" &&
-            record.organizer_name !== ""
-              ? { organizerName: record.organizer_name }
-              : {}),
-          });
           events.set(id, {
             eventID: id,
             ...(typeof record?.start_datetime === "string" &&
@@ -450,75 +441,73 @@ export async function downloadHistory(
 
   if (!fatalError) {
     eventLoop: for (const [eventIndex, event] of eventsToFetch.entries()) {
-      progress(
-        `Fetching event details for event ${event.eventID} (${eventIndex + 1} of ${eventsToFetch.length})...`,
-      );
-      emit({
-        phase: "events",
-        index: eventIndex + 1,
-        total: eventsToFetch.length,
-        eventID: event.eventID,
-        ...(event.startAt ? { startAt: event.startAt } : {}),
-        ...labels.get(event.eventID),
-        step: "detail",
-      });
-      try {
-        const detail = await client.getMyEvent(event.eventID);
-        await options.storage.writeText(
-          event.detailRaw,
-          formatResponse(detail),
+      if (!event.detailComplete) {
+        progress(
+          `Fetching event details for event ${event.eventID} (${eventIndex + 1} of ${eventsToFetch.length})...`,
         );
-        if (detail.parseError) throw new Error(detail.parseError);
-        requireDetail(detail.json, `my-event detail ${event.eventID}`);
-        event.detailComplete = true;
-      } catch (error) {
-        recordFailure({
-          scope: "detail",
+        emit({
+          phase: "events",
+          index: eventIndex + 1,
+          total: eventsToFetch.length,
           eventID: event.eventID,
-          message: failureMessage(error),
+          ...(event.startAt ? { startAt: event.startAt } : {}),
+          ...labels.get(event.eventID),
+          step: "detail",
         });
-        if (error instanceof BandaiRequestError && error.auth) {
-          fatalError = error;
+        try {
+          const detail = await client.getMyEvent(event.eventID);
+          await options.storage.writeText(event.detailRaw, formatResponse(detail));
+          if (detail.parseError) throw new Error(detail.parseError);
+          requireDetail(detail.json, `my-event detail ${event.eventID}`);
+          event.detailComplete = true;
+        } catch (error) {
+          recordFailure({
+            scope: "detail",
+            eventID: event.eventID,
+            message: failureMessage(error),
+          });
+          if (error instanceof BandaiRequestError && error.auth) {
+            fatalError = error;
+          }
         }
+        await writeManifest(false);
+        if (fatalError) break eventLoop;
       }
-      await writeManifest(false);
-      if (fatalError) break eventLoop;
 
-      progress(
-        `Fetching match history for event ${event.eventID} (${eventIndex + 1} of ${eventsToFetch.length})...`,
-      );
-      emit({
-        phase: "events",
-        index: eventIndex + 1,
-        total: eventsToFetch.length,
-        eventID: event.eventID,
-        ...(event.startAt ? { startAt: event.startAt } : {}),
-        ...labels.get(event.eventID),
-        step: "history",
-      });
-      try {
-        const history = await client.getEventHistory(event.eventID);
-        await options.storage.writeText(
-          event.historyRaw,
-          formatResponse(history),
+      if (!event.historyComplete) {
+        progress(
+          `Fetching match history for event ${event.eventID} (${eventIndex + 1} of ${eventsToFetch.length})...`,
         );
-        if (history.parseError) throw new Error(history.parseError);
-        requireHistory(history.json, `event history ${event.eventID}`);
-        event.historyComplete = true;
-      } catch (error) {
-        recordFailure({
-          scope: "history",
+        emit({
+          phase: "events",
+          index: eventIndex + 1,
+          total: eventsToFetch.length,
           eventID: event.eventID,
-          message: failureMessage(error),
+          ...(event.startAt ? { startAt: event.startAt } : {}),
+          ...labels.get(event.eventID),
+          step: "history",
         });
-        if (error instanceof BandaiRequestError && error.auth) {
-          fatalError = error;
+        try {
+          const history = await client.getEventHistory(event.eventID);
+          await options.storage.writeText(event.historyRaw, formatResponse(history));
+          if (history.parseError) throw new Error(history.parseError);
+          requireHistory(history.json, `event history ${event.eventID}`);
+          event.historyComplete = true;
+        } catch (error) {
+          recordFailure({
+            scope: "history",
+            eventID: event.eventID,
+            message: failureMessage(error),
+          });
+          if (error instanceof BandaiRequestError && error.auth) {
+            fatalError = error;
+          }
         }
+        await writeManifest(false);
+        if (fatalError) break eventLoop;
       }
-      await writeManifest(false);
-      if (fatalError) break eventLoop;
 
-      if (!config.fetchDecks) continue;
+      if (!config.fetchDecks || event.deck !== undefined) continue;
 
       progress(
         `Fetching registered deck for event ${event.eventID} (${eventIndex + 1} of ${eventsToFetch.length})...`,
@@ -535,20 +524,18 @@ export async function downloadHistory(
       try {
         const deck = await client.getEventDeck(event.eventID);
         if (deck.parseError) throw new Error(deck.parseError);
-        // Without registered_deck the body only lists the player's own
-        // unrelated decks, so it is not kept.
         const flags = deckFlags(deck.json);
         if (flags) event.deckFlags = flags;
-        if (hasRegisteredDeck(deck.json)) {
-          await options.storage.writeText(
-            deckRawPath(event.eventID),
-            formatResponse(deck),
-          );
+        const registered = hasRegisteredDeck(deck.json);
+        // Without registered_deck the body only lists the player's own
+        // unrelated decks, so it is normally dropped. The exception is a
+        // response that claims a registration (is_deck_register) yet carries
+        // no deck: keep it so that disagreement can be investigated.
+        if (registered || flags?.registered === true) {
+          await options.storage.writeText(deckRawPath(event.eventID), formatResponse(deck));
           event.deckRaw = deckRawPath(event.eventID);
-          event.deck = "saved";
-        } else {
-          event.deck = "none";
         }
+        event.deck = registered ? "saved" : "none";
       } catch (error) {
         if (
           error instanceof BandaiRequestError &&
