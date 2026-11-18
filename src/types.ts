@@ -13,6 +13,7 @@ export const HISTORY_ENDPOINTS = [
   "/api/user/my/event",
   "/api/user/my/event/{eventID}",
   "/api/user/event/{eventID}/history",
+  "/api/user/event/deck/{eventID}",
 ] as const;
 
 export type PastEventDisplayFlag = "0" | "1";
@@ -28,6 +29,8 @@ export interface ImporterConfig {
   maxAttempts: number;
   maxRetryAfterMs: number;
   maxPages: number;
+  /** Also fetch each event's registered decklist (most events have none). */
+  fetchDecks: boolean;
 }
 
 export interface ConfigOverrides extends Partial<
@@ -73,6 +76,7 @@ export function resolveConfig(overrides: ConfigOverrides = {}): ImporterConfig {
     maxAttempts: overrides.maxAttempts ?? DEFAULT_MAX_ATTEMPTS,
     maxRetryAfterMs: overrides.maxRetryAfterMs ?? DEFAULT_MAX_RETRY_AFTER_MS,
     maxPages: overrides.maxPages ?? DEFAULT_MAX_PAGES,
+    fetchDecks: overrides.fetchDecks ?? true,
   };
 }
 
@@ -131,7 +135,7 @@ export type DownloadProgress =
       total: number;
       eventID: string;
       startAt?: string;
-      step: "detail" | "history";
+      step: "detail" | "history" | "deck";
     }
   | { phase: "done"; complete: boolean; failures: number };
 
@@ -145,7 +149,7 @@ export interface RawHttpResponse {
 }
 
 export interface FetchFailure {
-  scope: "lists" | "detail" | "history";
+  scope: "lists" | "detail" | "history" | "deck";
   eventID?: string;
   gameTitleID?: string;
   status?: number;
@@ -168,6 +172,14 @@ export interface ManifestEvent {
   historyRaw: string;
   detailComplete: boolean;
   historyComplete: boolean;
+  /**
+   * Registered decklist. Absent when decks were not requested. "saved": the
+   * event has a registered deck and deckRaw points at it. "none": the event
+   * has no decklist (deckRaw is set only if a 200 body was received).
+   * "failed": the request failed and the run is incomplete.
+   */
+  deck?: "saved" | "none" | "failed";
+  deckRaw?: string;
   source: string;
 }
 
@@ -190,11 +202,14 @@ export interface HistoryManifest {
     requestIntervalMs: number;
     timeoutMs: number;
     maxAttempts: number;
+    fetchDecks: boolean;
   };
   counts: {
     events: number;
     detailsComplete: number;
     historiesComplete: number;
+    /** Events with a saved decklist. Absent in manifests from older runs. */
+    decksSaved: number;
     failures: number;
   };
   listPages: ManifestListPage[];

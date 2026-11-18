@@ -48,6 +48,12 @@ function fixtureFetch(calls: Request[] = []): FetchLike {
     if (history) {
       return jsonResponse(fixture(`raw/event-history/${history[1]}.json`));
     }
+    const deck = url.pathname.match(/^\/api\/user\/event\/deck\/(\d+)$/);
+    if (deck) {
+      // Only event 1001 registered a deck; the API answers the rest with 404.
+      if (deck[1] === "1001") return jsonResponse(fixture("raw/event-decks/1001.json"));
+      return jsonResponse(JSON.stringify({ error: { code: 404 } }), 404);
+    }
     throw new Error(`unmocked Bandai request: ${request.method} ${url.pathname}`);
   };
 }
@@ -146,7 +152,7 @@ describe("downloadHistory", () => {
     // at the newest one.
     expect(storage.files.has("generations/run-1/raw/event-history/1001.json")).toBe(true);
     expect(storage.files.has("generations/run-2/raw/event-history/1001.json")).toBe(true);
-    expect(storage.files.size).toBe(21);
+    expect(storage.files.size).toBe(23);
   });
 
   it("honours repeatable game ids and tab/past overrides", async () => {
@@ -522,13 +528,15 @@ describe("downloadHistory", () => {
 });
 
 describe("generated contract", () => {
-  it("keeps only the three history endpoints and their reachable schemas", () => {
+  it("keeps only the history and deck endpoints and their reachable schemas", () => {
     const spec = JSON.parse(fixture("../../src/generated/bandai-api.openapi.json"));
     expect(Object.keys(spec.paths)).toEqual([
       "/api/user/my/event",
       "/api/user/my/event/{eventID}",
       "/api/user/event/{eventID}/history",
+      "/api/user/event/deck/{eventID}",
     ]);
+    expect(spec.components.schemas.UserEventDeckGetResponse).toBeDefined();
     expect(spec.components.schemas.UserEventHistoryGetResponse).toBeDefined();
     expect(spec.components.schemas.UserMyEventGetResponse).toBeDefined();
     expect(spec.components.schemas.UserMyEventListSuccessResponse).toBeDefined();
@@ -572,7 +580,70 @@ describe("userAgent and structured progress", () => {
     expect(indexes[0]).toBe(1);
     expect(indexes.at(-1)).toBe(steps[0].total);
     expect([...indexes].sort((a, b) => a - b)).toEqual(indexes);
-    expect(new Set(steps.map((e) => e.step))).toEqual(new Set(["detail", "history"]));
+    expect(new Set(steps.map((e) => e.step))).toEqual(new Set(["detail", "history", "deck"]));
     expect(events.at(-1)).toEqual({ phase: "done", complete: result.complete, failures: 0 });
+  });
+});
+
+describe("registered decklists", () => {
+  it("saves the deck of an event that has one and records none for the rest", async () => {
+    const storage = new MemoryStorage();
+    const result = await downloadHistory({
+      ...baseOptions,
+      fetch: fixtureFetch(),
+      storage,
+    });
+
+    expect(result.complete).toBe(true);
+    expect(result.manifest.counts.decksSaved).toBe(1);
+    expect(result.manifest.config.fetchDecks).toBe(true);
+    const byID = new Map(result.manifest.events.map((e) => [e.eventID, e]));
+    expect(byID.get("1001")).toMatchObject({
+      deck: "saved",
+      deckRaw: "generations/fixture-run/raw/event-decks/1001.json",
+    });
+    for (const id of ["1002", "1003", "1004"]) {
+      expect(byID.get(id)?.deck).toBe("none");
+      expect(byID.get(id)?.deckRaw).toBeUndefined();
+    }
+    const saved = storage.files.get("generations/fixture-run/raw/event-decks/1001.json")!;
+    expect(JSON.parse(saved).success.registered_deck.deck_name).toBe("Fixture Deck");
+  });
+
+  it("marks the run incomplete when a deck request fails with a server error", async () => {
+    const inner = fixtureFetch();
+    const fetchImpl: FetchLike = async (request) => {
+      if (new URL(request.url).pathname === "/api/user/event/deck/1002") {
+        return jsonResponse("{}", 500);
+      }
+      return inner(request);
+    };
+    const result = await downloadHistory({
+      ...baseOptions,
+      fetch: fetchImpl,
+      storage: new MemoryStorage(),
+      config: { requestIntervalMs: 0, timeoutMs: 1_000, maxAttempts: 1 },
+    });
+
+    expect(result.complete).toBe(false);
+    expect(result.manifest.failures).toEqual([
+      expect.objectContaining({ scope: "deck", eventID: "1002" }),
+    ]);
+    expect(result.manifest.events.find((e) => e.eventID === "1002")?.deck).toBe("failed");
+  });
+
+  it("does not request decks when fetchDecks is false", async () => {
+    const calls: Request[] = [];
+    const result = await downloadHistory({
+      ...baseOptions,
+      fetch: fixtureFetch(calls),
+      storage: new MemoryStorage(),
+      config: { requestIntervalMs: 0, fetchDecks: false },
+    });
+
+    expect(result.complete).toBe(true);
+    expect(calls.some((c) => new URL(c.url).pathname.includes("/event/deck/"))).toBe(false);
+    expect(result.manifest.events.every((e) => e.deck === undefined)).toBe(true);
+    expect(result.manifest.counts.decksSaved).toBe(0);
   });
 });

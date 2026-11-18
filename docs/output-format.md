@@ -11,6 +11,7 @@ the Go reader in side-6 (`apps/go-backend/parser/bandaihistory`).
       my-events/game-<id>/page-<n>.json
       my-event-details/<eventID>.json
       event-history/<eventID>.json
+      event-decks/<eventID>.json      (only when a 200 body was received)
 ```
 
 Every response body is stored in full and byte-for-byte as received. Each run
@@ -26,7 +27,7 @@ raw files.
 Events are deduplicated by ID across game lists, so a single run has no
 duplicate matches. Older generations may remain on disk; they are unreferenced
 by the current manifest and are not read. `manifest.json` (schema version 2)
-records the generation, source base URL, the three endpoint paths, the generated
+records the generation, source base URL, the four endpoint paths, the generated
 TypeScript spec hash, the effective download configuration, each raw
 page/event path, completeness flags, and failures. It contains no credentials.
 `complete` is false when any list/detail/history request failed, a required
@@ -38,3 +39,20 @@ The parser treats the manifest as the authority, not the filesystem: it never
 reads a detail or history artifact whose manifest entry is marked
 `detailComplete: false` or `historyComplete: false`, even when a stale file
 exists at that path.
+
+## Registered decklists
+
+Each event also asks `GET /api/user/event/deck/{eventID}` (skip with
+`fetchDecks: false` / `--no-decks`). Most events do not collect decklists. The
+per-event manifest entry records the outcome in `deck`:
+
+- `saved`: the event has a registered deck (`success.registered_deck`); `deckRaw`
+  points at the raw response.
+- `none`: the event has no decklist. A 4xx answer is a fact about the event, not
+  a failure. A 200 body without `registered_deck` is kept at `deckRaw`.
+- `failed`: the request failed after retries (or returned malformed JSON); this adds a
+  `scope: "deck"` entry to `failures` and makes the run incomplete.
+
+`deck` and `deckRaw` are absent when decks were not requested, and
+`counts.decksSaved` counts `saved` events. These are additive fields; the
+manifest stays at schema version 2, and readers must ignore fields they do not know.

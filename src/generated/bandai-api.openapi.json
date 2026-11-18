@@ -111,6 +111,29 @@
           }
         }
       }
+    },
+    "/api/user/event/deck/{eventID}": {
+      "get": {
+        "operationId": "get_api_user_event_deck",
+        "description": "The deck the signed-in player registered for an event. Most events do not collect decklists; the response is then not a deck registration.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/eventIDPathParam"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserEventDeckGetResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -578,6 +601,49 @@
                 "items": {
                   "$ref": "#/components/schemas/UserEventHistoryRound"
                 }
+              }
+            }
+          }
+        }
+      },
+      "UserEventDeckGetResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "integer"
+              },
+              "registered_deck": {
+                "$ref": "#/components/schemas/UserEventDeckRegisteredDeck"
+              },
+              "my_deck_list": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/UserEventDeckMyDeck"
+                }
+              },
+              "team_status_id": {
+                "type": "integer"
+              },
+              "game_title_id": {
+                "type": "integer"
+              },
+              "is_event_deck_registration_accepting": {
+                "type": "boolean"
+              },
+              "is_deck_register": {
+                "type": "boolean"
+              },
+              "is_over_deck_registration_deadline": {
+                "type": "boolean"
+              },
+              "is_individual_checkined": {
+                "type": "boolean"
+              },
+              "can_change_deck": {
+                "type": "boolean"
               }
             }
           }
@@ -2962,6 +3028,87 @@
             "type": "boolean"
           },
           "is_user_data_hidden": {
+            "type": "boolean"
+          }
+        }
+      },
+      "UserEventDeckRegisteredDeck": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "url_code": {
+            "type": "string"
+          },
+          "is_publish": {
+            "type": "integer"
+          },
+          "deck_name": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "image_url": {
+            "type": "string"
+          },
+          "tcg_plus_d_deck_version": {
+            "type": "boolean"
+          },
+          "basic_game_format_id": {
+            "type": "integer"
+          }
+        }
+      },
+      "UserEventDeckMyDeck": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "deckId": {
+            "type": "integer"
+          },
+          "deckCode": {
+            "type": "string"
+          },
+          "urlCode": {
+            "type": "string"
+          },
+          "exampleCardId": {
+            "type": "integer"
+          },
+          "imageUrl": {
+            "type": "string"
+          },
+          "basicGameFormatId": {
+            "type": "integer"
+          },
+          "my_deck_id": {
+            "type": "integer"
+          },
+          "deck_code": {
+            "type": "string",
+            "x-go-name": "DeckCodeSnake"
+          },
+          "deck_name": {
+            "type": "string",
+            "x-go-name": "DeckNameSnake"
+          },
+          "tcg_plus_d_deck_version": {
+            "type": "boolean"
+          },
+          "deck_regulation_flg": {
             "type": "boolean"
           }
         }

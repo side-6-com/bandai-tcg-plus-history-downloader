@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Regenerates the narrow Bandai TCG+ client types committed in src/generated.
 //
-// Only the three endpoints the history importer calls are kept, together with
+// Only the endpoints the history importer calls are kept, together with
 // the schemas and parameters reachable from them. The input is the sibling
 // `bandai-tcg-go` checkout by default; override it with --input.
 //
@@ -30,6 +30,7 @@ const KEEP_PATHS = [
   "/api/user/my/event",
   "/api/user/my/event/{eventID}",
   "/api/user/event/{eventID}/history",
+  "/api/user/event/deck/{eventID}",
 ];
 
 function usage(message) {

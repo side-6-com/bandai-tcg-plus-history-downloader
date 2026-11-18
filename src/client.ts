@@ -145,6 +145,16 @@ export class BandaiApiClient {
     );
   }
 
+  getEventDeck(eventID: string): Promise<RawHttpResponse> {
+    return this.send("event deck", (signal) =>
+      this.api.GET("/api/user/event/deck/{eventID}", {
+        params: { path: { eventID: Number(eventID) } },
+        parseAs: "text",
+        signal,
+      }),
+    );
+  }
+
   private async send(
     label: string,
     call: (

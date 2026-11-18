@@ -100,6 +100,13 @@ function requireHistory(
   return success;
 }
 
+/** A registered deck is `success.registered_deck`; other 200s mean no deck. */
+function hasRegisteredDeck(payload: unknown): boolean {
+  const root = object(payload);
+  const success = root && object(root.success);
+  return !!(success && object(success.registered_deck));
+}
+
 function listEvents(payload: unknown): {
   events: unknown[];
   total: number | null;
@@ -143,6 +150,8 @@ export async function downloadHistory(
 
   const generation = createGeneration(now(), options.generation);
   const generationRoot = `generations/${generation}`;
+  const deckRawPath = (eventID: string) =>
+    `${generationRoot}/raw/event-decks/${eventID}.json`;
 
   const failures: FetchFailure[] = [];
   const listPages: ManifestListPage[] = [];
@@ -205,11 +214,13 @@ export async function downloadHistory(
       requestIntervalMs: config.requestIntervalMs,
       timeoutMs: config.timeoutMs,
       maxAttempts: config.maxAttempts,
+      fetchDecks: config.fetchDecks,
     },
     counts: {
       events: 0,
       detailsComplete: 0,
       historiesComplete: 0,
+      decksSaved: 0,
       failures: 0,
     },
     listPages: [],
@@ -225,13 +236,18 @@ export async function downloadHistory(
       !fatalError &&
       failures.length === 0 &&
       currentEvents.every(
-        (event) => event.detailComplete && event.historyComplete,
+        (event) =>
+          event.detailComplete &&
+          event.historyComplete &&
+          event.deck !== "failed",
       );
     manifest.counts = {
       events: currentEvents.length,
       detailsComplete: currentEvents.filter((event) => event.detailComplete)
         .length,
       historiesComplete: currentEvents.filter((event) => event.historyComplete)
+        .length,
+      decksSaved: currentEvents.filter((event) => event.deck === "saved")
         .length,
       failures: failures.length,
     };
@@ -464,6 +480,56 @@ export async function downloadHistory(
         });
         if (error instanceof BandaiRequestError && error.auth) {
           fatalError = error;
+        }
+      }
+      await writeManifest(false);
+      if (fatalError) break eventLoop;
+
+      if (!config.fetchDecks) continue;
+
+      progress(
+        `Fetching registered deck for event ${event.eventID} (${eventIndex + 1} of ${eventsToFetch.length})...`,
+      );
+      emit({
+        phase: "events",
+        index: eventIndex + 1,
+        total: eventsToFetch.length,
+        eventID: event.eventID,
+        ...(event.startAt ? { startAt: event.startAt } : {}),
+        step: "deck",
+      });
+      try {
+        const deck = await client.getEventDeck(event.eventID);
+        const saved = !deck.parseError && hasRegisteredDeck(deck.json);
+        await options.storage.writeText(
+          deckRawPath(event.eventID),
+          formatResponse(deck),
+        );
+        event.deckRaw = deckRawPath(event.eventID);
+        if (deck.parseError) throw new Error(deck.parseError);
+        event.deck = saved ? "saved" : "none";
+      } catch (error) {
+        if (
+          error instanceof BandaiRequestError &&
+          error.status &&
+          !error.auth &&
+          !error.retryable &&
+          error.status >= 400 &&
+          error.status < 500
+        ) {
+          // Most events do not collect decklists; the API answers those with
+          // a client error. That is a fact about the event, not a failure.
+          event.deck = "none";
+        } else {
+          event.deck = "failed";
+          recordFailure({
+            scope: "deck",
+            eventID: event.eventID,
+            message: failureMessage(error),
+          });
+          if (error instanceof BandaiRequestError && error.auth) {
+            fatalError = error;
+          }
         }
       }
       await writeManifest(false);
