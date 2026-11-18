@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Regenerates the narrow Bandai TCG+ client types committed in src/generated.
+// Regenerates the narrow Bandai TCG+ client types committed in src/core/generated.
 //
 // Only the endpoints the history importer calls are kept, together with
 // the schemas and parameters reachable from them. The input is the sibling
@@ -20,7 +20,7 @@ import { parse as parseYaml } from "yaml";
 const here = dirname(fileURLToPath(import.meta.url));
 const appDir = resolve(here, "..");
 const defaultInput = resolve(appDir, "../bandai-tcg-go/client/api.yaml");
-const generatedDir = resolve(appDir, "src/generated");
+const generatedDir = resolve(appDir, "src/core/generated");
 const outputTypes = resolve(generatedDir, "bandai-api.d.ts");
 const outputSpec = resolve(generatedDir, "bandai-api.openapi.json");
 const outputMeta = resolve(generatedDir, "bandai-api.meta.json");

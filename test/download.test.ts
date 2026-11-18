@@ -3,8 +3,8 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { downloadHistory } from "../src/download";
-import type { DownloadProgress, FetchLike, HistoryStorage } from "../src/types";
+import { downloadHistory } from "../src/core/download";
+import type { DownloadProgress, FetchLike, HistoryStorage } from "../src/core/types";
 
 const fixtures = join(import.meta.dirname, "fixtures");
 
@@ -530,7 +530,7 @@ describe("downloadHistory", () => {
 
 describe("generated contract", () => {
   it("keeps only the history and deck endpoints and their reachable schemas", () => {
-    const spec = JSON.parse(fixture("../../src/generated/bandai-api.openapi.json"));
+    const spec = JSON.parse(fixture("../../src/core/generated/bandai-api.openapi.json"));
     expect(Object.keys(spec.paths)).toEqual([
       "/api/user/my/event",
       "/api/user/my/event/{eventID}",

@@ -11,7 +11,7 @@
     "generate-types": "node scripts/generate-api-types.mjs",
     "test": "vitest run",
     "tsc": "tsc --noEmit",
-    "lint": "oxlint . --ignore-pattern 'src/generated/*'",
+    "lint": "oxlint . --ignore-pattern 'src/core/generated/*'",
     "format": "oxfmt ."
   },
   "dependencies": {

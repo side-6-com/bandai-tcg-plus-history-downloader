@@ -2,8 +2,9 @@
 
 Downloads the signed-in player's Bandai TCG+ my-events, event details, match
 histories and registered decklists into a local, versioned directory. The
-browser-compatible core takes an injected `fetch` and a storage interface; the
-Node CLI and the Chrome/Firefox extension are thin adapters.
+browser-compatible core lives in `src/core/` and takes an injected `fetch` and a
+storage interface; the Node CLI (`src/node/`) and the Chrome/Firefox extension
+are thin adapters.
 
 - [docs/cli.md](docs/cli.md) — Node CLI, flags and generated API types
 - [docs/output-format.md](docs/output-format.md) — output layout and `manifest.json` schema (read by side-6's Go report)

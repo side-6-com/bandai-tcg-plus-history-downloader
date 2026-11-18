@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 
-import type { HistoryStorage } from "../types";
+import type { HistoryStorage } from "../core/types";
 
 function safeTarget(root: string, relativePath: string): string {
   if (isAbsolute(relativePath) || relativePath.includes("..")) {
