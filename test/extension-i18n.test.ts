@@ -1,0 +1,120 @@
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+
+import { describe, expect, it } from "vitest";
+
+import {
+  CATALOGS,
+  LOCALES,
+  createTranslator,
+  fillPlaceholders,
+  resolveLocale,
+} from "../src/extension/i18n";
+
+const root = join(import.meta.dirname, "..", "src", "extension");
+
+function placeholders(text: string): string[] {
+  return [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
+}
+
+describe("locale catalogs", () => {
+  it("covers every supported locale", () => {
+    expect([...LOCALES].sort()).toEqual(["en", "es", "ja", "ms", "zh-CN", "zh-TW"]);
+  });
+
+  for (const locale of LOCALES) {
+    it(`${locale} has exactly the English keys and placeholders`, () => {
+      const english = CATALOGS.en;
+      const catalog = CATALOGS[locale];
+      expect(Object.keys(catalog).sort()).toEqual(Object.keys(english).sort());
+      for (const [key, text] of Object.entries(catalog)) {
+        expect(text.trim(), `${locale}.${key}`).not.toBe("");
+        expect(placeholders(text), `${locale}.${key}`).toEqual(placeholders(english[key]));
+      }
+    });
+  }
+
+  it("every data-i18n key used in the pages exists", () => {
+    for (const page of ["app.html", "popup.html"]) {
+      const html = readFileSync(join(root, page), "utf8");
+      for (const match of html.matchAll(/data-i18n(?:-label)?="(\w+)"/g)) {
+        expect(CATALOGS.en, `${page}: ${match[1]}`).toHaveProperty(match[1]);
+      }
+    }
+  });
+
+  it("every key used via t() in the code exists", () => {
+    for (const file of ["app.ts", "popup.ts", "progress.ts"]) {
+      const code = readFileSync(join(root, file), "utf8");
+      for (const match of code.matchAll(/\bt\("(\w+)"/g)) {
+        expect(CATALOGS.en, `${file}: ${match[1]}`).toHaveProperty(match[1]);
+      }
+    }
+  });
+
+  it("lists every kind of data the zip holds", () => {
+    const keys = Object.keys(CATALOGS.en).filter((k) => k.startsWith("privacy"));
+    expect(keys.sort()).toEqual(
+      [
+        "privacyAccount", "privacyAnswers", "privacyCare", "privacyDecks",
+        "privacyEvents", "privacyIntro", "privacyMatches", "privacyMeta",
+        "privacyNot", "privacyOpponents", "privacyTeam", "privacyTitle",
+      ].sort(),
+    );
+  });
+});
+
+describe("_locales for the manifest", () => {
+  it("has a complete messages.json for every locale, with en as default", () => {
+    const dirs = readdirSync(join(root, "_locales")).sort();
+    expect(dirs).toEqual(["en", "es", "ja", "ms", "zh_CN", "zh_TW"]);
+    for (const dir of dirs) {
+      const messages = JSON.parse(
+        readFileSync(join(root, "_locales", dir, "messages.json"), "utf8"),
+      );
+      expect(Object.keys(messages).sort()).toEqual(["actionTitle", "extDescription", "extName"]);
+      for (const entry of Object.values(messages) as { message: string }[]) {
+        expect(entry.message.trim()).not.toBe("");
+      }
+      // The Chrome Web Store limits the short description to 132 characters.
+      expect(messages.extDescription.message.length).toBeLessThanOrEqual(132);
+    }
+  });
+});
+
+describe("resolveLocale", () => {
+  it("maps browser languages to supported locales", () => {
+    expect(resolveLocale(["zh-TW"])).toBe("zh-TW");
+    expect(resolveLocale(["zh-HK"])).toBe("zh-TW");
+    expect(resolveLocale(["zh-Hant-TW"])).toBe("zh-TW");
+    expect(resolveLocale(["zh-CN"])).toBe("zh-CN");
+    expect(resolveLocale(["zh"])).toBe("zh-CN");
+    expect(resolveLocale(["zh-Hans"])).toBe("zh-CN");
+    expect(resolveLocale(["ja-JP"])).toBe("ja");
+    expect(resolveLocale(["ms-MY"])).toBe("ms");
+    expect(resolveLocale(["es-MX", "en"])).toBe("es");
+    expect(resolveLocale(["fr-FR", "es"])).toBe("es");
+    expect(resolveLocale(["fr-FR"])).toBe("en");
+    expect(resolveLocale([])).toBe("en");
+  });
+});
+
+describe("translator", () => {
+  it("fills placeholders and leaves unknown ones visible", () => {
+    expect(fillPlaceholders("a {x} {y}", { x: 1 })).toBe("a 1 {y}");
+    expect(createTranslator("en")("eventLine", { index: 3, total: 9, step: "s" })).toBe(
+      "Event 3 of 9 · s",
+    );
+    expect(createTranslator("ja")("failuresCount", { count: 2 })).toBe("失敗：2");
+  });
+
+  it("falls back to English for a missing key", () => {
+    const original = CATALOGS.es.titleDone;
+    delete CATALOGS.es.titleDone;
+    try {
+      expect(createTranslator("es")("titleDone")).toBe(CATALOGS.en.titleDone);
+    } finally {
+      CATALOGS.es.titleDone = original;
+    }
+  });
+});

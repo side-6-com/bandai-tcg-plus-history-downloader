@@ -18,6 +18,7 @@ const sourceDir = resolve(root, "src/extension");
 const distDir = resolve(root, "dist");
 const artifactsDir = resolve(root, "web-artifacts");
 const staticFiles = ["popup.html", "app.html", "style.css"];
+const staticDirs = ["icons", "_locales"];
 
 async function loadManifestBuilder() {
   const bundled = await build({
@@ -77,7 +78,9 @@ async function buildBrowser(browser, version, buildManifest) {
   for (const name of staticFiles) {
     await cp(join(sourceDir, name), join(outDir, name));
   }
-  await cp(join(sourceDir, "icons"), join(outDir, "icons"), { recursive: true });
+  for (const name of staticDirs) {
+    await cp(join(sourceDir, name), join(outDir, name), { recursive: true });
+  }
 
   const manifest = buildManifest(browser, version);
   await writeFile(

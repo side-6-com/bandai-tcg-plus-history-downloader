@@ -8,18 +8,25 @@
   </head>
   <body class="app">
     <main>
-      <h1>Bandai TCG+ history</h1>
-      <p>
-        Downloads your event list, event details, match histories and registered
-        decklists into a zip with the CLI's layout.
+      <h1 data-i18n="appTitle">Bandai TCG+ history</h1>
+      <p data-i18n="appIntro">
+        Downloads your own event list, event details, match histories and
+        registered decklists into a zip file. Nothing is uploaded anywhere.
       </p>
 
-      <button id="start" type="button">Download my history</button>
-      <div id="picker" aria-label="Bandai TCG+ tabs" hidden></div>
+      <button id="start" type="button" data-i18n="startButton">
+        Download my history
+      </button>
+      <div id="picker" data-i18n-label="tabsLabel" hidden></div>
 
       <section class="progress-block">
-        <progress id="progress" max="1"></progress>
-        <p id="status" aria-live="polite">Ready.</p>
+        <!-- Static until events are being processed: never animated, so it
+             cannot suggest progress that has not happened. -->
+        <progress id="progress" max="1" value="0"></progress>
+        <p id="status" aria-live="polite" data-i18n="statusReady">
+          Ready. Nothing has been downloaded yet.
+        </p>
+        <p id="event-detail" class="event-detail"></p>
         <p class="meta">
           <span id="eta"></span>
           <span id="failures"></span>
@@ -30,10 +37,22 @@
       <p id="banner" class="banner" hidden></p>
       <div id="download"></div>
 
-      <p class="privacy">
-        The zip is personal data: it includes opponents' names and membership
-        numbers. Nothing is uploaded anywhere.
-      </p>
+      <details class="privacy">
+        <summary data-i18n="privacyTitle">Exactly what the zip contains</summary>
+        <p data-i18n="privacyIntro"></p>
+        <ul>
+          <li data-i18n="privacyAccount"></li>
+          <li data-i18n="privacyEvents"></li>
+          <li data-i18n="privacyAnswers"></li>
+          <li data-i18n="privacyTeam"></li>
+          <li data-i18n="privacyMatches"></li>
+          <li data-i18n="privacyOpponents"></li>
+          <li data-i18n="privacyDecks"></li>
+          <li data-i18n="privacyMeta"></li>
+          <li data-i18n="privacyNot"></li>
+        </ul>
+        <p data-i18n="privacyCare"></p>
+      </details>
     </main>
     <script src="app.js"></script>
   </body>

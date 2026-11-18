@@ -16,6 +16,7 @@ export interface ExtensionManifest {
   name: string;
   description: string;
   version: string;
+  default_locale: string;
   permissions: string[];
   optional_host_permissions: string[];
   incognito: "not_allowed";

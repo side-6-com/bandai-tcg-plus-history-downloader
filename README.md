@@ -64,3 +64,28 @@ The resulting zip is personal data: it includes opponents' names and membership
 numbers. Nothing is uploaded anywhere. Firefox gives every install its own
 `moz-extension://<uuid>` origin; that per-install origin is a small fingerprint,
 though this extension exposes no web-accessible resources to pages.
+
+## Languages
+
+The popup, the download page and the extension's name use the browser's language:
+English, 繁體中文 (`zh-TW`), 简体中文 (`zh-CN`), 日本語 (`ja`), Bahasa Melayu (`ms`)
+and Español (`es`). Any other language falls back to English. The translations are
+first drafts and need review by native speakers before a store release.
+
+- UI strings: `src/extension/i18n/locales/<locale>.json`, flat `key: text` with
+  `{name}` placeholders. English is the reference; a test fails if another locale
+  has different keys or placeholders.
+- Extension name, description and toolbar title (read by the browser, not our code):
+  `src/extension/_locales/<locale>/messages.json`.
+- To add a language: add both files, then register the locale in
+  `src/extension/i18n/index.ts` (`LOCALES`, `CATALOGS`, `resolveLocale`).
+
+## Behaviour notes
+
+- A signed-in Bandai TCG+ tab must be open when a download **starts**: the extension
+  reads your session from that tab once. After that the tab can be closed.
+- A download is not resumable. It lives in memory on the download page, so closing
+  that page loses it. A run that stops partway (for example an expired session)
+  still offers the zip of everything fetched so far.
+- The download page lists exactly what the zip contains under "Exactly what the zip
+  contains". Keep that list in sync with `docs/output-format.md` when endpoints change.

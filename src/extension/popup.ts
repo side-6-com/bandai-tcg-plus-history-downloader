@@ -1,5 +1,8 @@
 import { extensionApi } from "./api";
 import { BANDAI_HOST_PERMISSIONS } from "./hosts";
+import { initPageI18n } from "./i18n";
+
+const { t } = initPageI18n();
 
 function element<T extends HTMLElement>(id: string): T {
   const found = document.getElementById(id);
@@ -22,8 +25,7 @@ startButton.addEventListener("click", () => {
   request
     .then(async (granted) => {
       if (!granted) {
-        message.textContent =
-          "Access to Bandai TCG+ is required to read your session and download your history.";
+        message.textContent = t("popupNeedAccess");
         startButton.disabled = false;
         return;
       }
@@ -32,7 +34,7 @@ startButton.addEventListener("click", () => {
     })
     .catch((error: unknown) => {
       message.textContent =
-        error instanceof Error ? error.message : "Could not open the download tab.";
+        error instanceof Error ? error.message : t("popupOpenFailed");
       startButton.disabled = false;
     });
 });

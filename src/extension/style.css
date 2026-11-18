@@ -127,6 +127,24 @@ progress {
   color: var(--warn-fg);
 }
 
+.event-detail {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.event-detail:empty {
+  display: none;
+}
+
+details.privacy summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+details.privacy ul {
+  padding-left: 18px;
+}
+
 .privacy {
   font-size: 12px;
   color: var(--muted);

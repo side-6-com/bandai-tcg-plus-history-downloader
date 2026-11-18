@@ -8,18 +8,16 @@
   </head>
   <body class="popup">
     <main>
-      <h1>Bandai TCG+ history</h1>
-      <p>
+      <h1 data-i18n="appTitle">Bandai TCG+ history</h1>
+      <p data-i18n="popupIntro">
         Downloads your own event list, event details, match histories and
-        registered decklists from Bandai TCG+ into a zip with the same layout as
-        the CLI.
+        registered decklists from Bandai TCG+ into a zip file.
       </p>
-      <button id="start" type="button">Download my history</button>
+      <button id="start" type="button" data-i18n="startButton">
+        Download my history
+      </button>
       <p id="message" class="message" aria-live="polite"></p>
-      <p class="privacy">
-        The zip is personal data: it includes opponents' names and membership
-        numbers. Nothing is uploaded anywhere.
-      </p>
+      <p class="privacy" data-i18n="popupPrivacy"></p>
     </main>
     <script src="popup.js"></script>
   </body>

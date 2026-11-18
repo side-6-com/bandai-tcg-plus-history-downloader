@@ -5,9 +5,11 @@ import {
   type DownloadResult,
 } from "../core";
 import { BANDAI_SITE_URL } from "./hosts";
+import { initPageI18n } from "./i18n";
 import { createMemoryStorage } from "./memoryStorage";
 import {
   etaText,
+  eventDetailLine,
   eventStatusLine,
   listStatus,
   progressTitle,
@@ -24,6 +26,8 @@ import {
   zipFileName,
 } from "./zip";
 
+const { locale, t } = initPageI18n();
+
 function element<T extends HTMLElement>(id: string): T {
   const found = document.getElementById(id);
   if (!found) throw new Error(`missing element: ${id}`);
@@ -34,6 +38,7 @@ const startButton = element<HTMLButtonElement>("start");
 const picker = element<HTMLDivElement>("picker");
 const progressBar = element<HTMLProgressElement>("progress");
 const statusLine = element<HTMLParagraphElement>("status");
+const eventDetail = element<HTMLParagraphElement>("event-detail");
 const eta = element<HTMLSpanElement>("eta");
 const failures = element<HTMLSpanElement>("failures");
 const deckCount = element<HTMLParagraphElement>("deck-count");
@@ -50,6 +55,15 @@ function revokeBlobURL(): void {
   blobURL = null;
 }
 
+/**
+ * The bar is always determinate. It never uses the animated indeterminate
+ * state, which would suggest progress before any event is being processed.
+ */
+function setProgress(value: number, max: number): void {
+  progressBar.max = max;
+  progressBar.value = value;
+}
+
 function resetForNewRun(): void {
   revokeBlobURL();
   downloadArea.replaceChildren();
@@ -60,19 +74,19 @@ function resetForNewRun(): void {
   deckCount.textContent = "";
   eta.textContent = "";
   failures.textContent = "";
-  statusLine.textContent = "Starting…";
-  progressBar.max = 1;
-  progressBar.removeAttribute("value");
-  document.title = "Bandai TCG+ history";
+  eventDetail.textContent = "";
+  statusLine.textContent = t("statusStarting");
+  setProgress(0, 1);
+  document.title = t("appTitle");
 }
 
 function showError(error: unknown): void {
   if (error instanceof BandaiRequestError && error.auth) {
-    statusLine.textContent = "Session expired, sign in again.";
+    statusLine.textContent = t("sessionExpired");
     return;
   }
   statusLine.textContent =
-    error instanceof Error ? error.message : "Unexpected error.";
+    error instanceof Error ? error.message : t("unexpectedError");
 }
 
 function pickTab(tabs: readonly TokenTab[]): Promise<TokenTab> {
@@ -91,7 +105,7 @@ function pickTab(tabs: readonly TokenTab[]): Promise<TokenTab> {
     });
     picker.replaceChildren(...buttons);
     picker.hidden = false;
-    statusLine.textContent = "Choose the Bandai TCG+ tab with your session.";
+    statusLine.textContent = t("pickTab");
   });
 }
 
@@ -102,10 +116,10 @@ function pickTab(tabs: readonly TokenTab[]): Promise<TokenTab> {
 async function acquireToken(): Promise<string | null> {
   const tabs = await listTokenTabs();
   if (tabs.length === 0) {
-    statusLine.textContent = "No Bandai TCG+ tab is open.";
+    statusLine.textContent = t("noTab");
     const openButton = document.createElement("button");
     openButton.type = "button";
-    openButton.textContent = "Open Bandai TCG+";
+    openButton.textContent = t("openSite");
     openButton.addEventListener("click", () => {
       window.open(BANDAI_SITE_URL, "_blank", "noopener");
     });
@@ -121,7 +135,7 @@ async function acquireToken(): Promise<string | null> {
 
   const token = await readTokenFromTab(chosen.tabId);
   if (!token) {
-    statusLine.textContent = "Not signed in on Bandai TCG+ — sign in, then try again.";
+    statusLine.textContent = t("notSignedIn");
     return null;
   }
   return token;
@@ -129,45 +143,48 @@ async function acquireToken(): Promise<string | null> {
 
 function handleProgress(progress: DownloadProgress): void {
   if (progress.phase === "lists") {
-    progressBar.max = 1;
-    progressBar.removeAttribute("value");
-    statusLine.textContent = listStatus(progress.page, progress.totalPages);
+    setProgress(0, 1);
+    statusLine.textContent = listStatus(
+      progress.page,
+      progress.totalPages,
+      t,
+    );
     return;
   }
 
   if (progress.phase === "events") {
-    progressBar.max = progress.total;
-    progressBar.value = progress.index;
-    statusLine.textContent = eventStatusLine(progress);
+    // Count finished events, plus the finished steps of the current one.
+    const stepsDone = { detail: 0, history: 1, deck: 2 }[progress.step];
+    setProgress(progress.index - 1 + stepsDone / 3, progress.total);
+    statusLine.textContent = eventStatusLine(progress, t);
+    eventDetail.textContent = eventDetailLine(progress);
     document.title = progressTitle(progress.index, progress.total);
     const remaining = etaText(
       Date.now() - runStartedAt,
       progress.index,
       progress.total,
+      t,
+      locale,
     );
     eta.textContent = remaining ?? "";
     return;
   }
 
   eta.textContent = "";
-  failures.textContent = `Failures: ${progress.failures}`;
-  if (progress.complete) {
-    statusLine.textContent = "Download complete.";
-    document.title = "Download complete";
-  } else {
-    statusLine.textContent = "Download finished with errors.";
-    document.title = "Download incomplete";
-  }
+  eventDetail.textContent = "";
+  failures.textContent = t("failuresCount", { count: progress.failures });
+  document.title = progress.complete ? t("titleDone") : t("titleIncomplete");
 }
 
-function offerZip(files: ReadonlyMap<string, string>, token: string): void {
+/** Returns false when the leak guard blocked the export. */
+function offerZip(files: ReadonlyMap<string, string>, token: string): boolean {
   let bytes: Uint8Array;
   try {
     bytes = buildHistoryZip(files, token);
   } catch (error) {
     if (error instanceof ExportBlockedError) {
-      statusLine.textContent = error.message;
-      return;
+      statusLine.textContent = t("exportBlocked");
+      return false;
     }
     throw error;
   }
@@ -178,7 +195,7 @@ function offerZip(files: ReadonlyMap<string, string>, token: string): void {
   const link = document.createElement("a");
   link.href = blobURL;
   link.download = zipFileName(Date.now());
-  link.textContent = "Download zip";
+  link.textContent = t("downloadZip");
   link.addEventListener("click", () => {
     const url = blobURL;
     if (!url) return;
@@ -188,6 +205,7 @@ function offerZip(files: ReadonlyMap<string, string>, token: string): void {
     }, 10_000);
   });
   downloadArea.replaceChildren(link);
+  return true;
 }
 
 function finishRun(
@@ -197,28 +215,27 @@ function finishRun(
 ): void {
   const counts = result.manifest.counts;
   eta.textContent = "";
-  failures.textContent = `Failures: ${counts.failures}`;
-  deckCount.textContent = `${counts.decksSaved} decklist${counts.decksSaved === 1 ? "" : "s"} saved`;
+  eventDetail.textContent = "";
+  setProgress(counts.events, Math.max(counts.events, 1));
+  failures.textContent = t("failuresCount", { count: counts.failures });
+  deckCount.textContent = t("decksSaved", { count: counts.decksSaved });
 
   if (result.fatalError instanceof BandaiRequestError && result.fatalError.auth) {
-    statusLine.textContent = "Session expired, sign in again.";
+    statusLine.textContent = t("sessionExpired");
   } else if (result.fatalError) {
     statusLine.textContent = result.fatalError.message;
   } else if (result.complete) {
-    statusLine.textContent = `Download complete: ${counts.events} events.`;
+    statusLine.textContent = t("doneComplete", { count: counts.events });
   } else {
-    statusLine.textContent = `Download finished with errors: ${counts.events} events.`;
+    statusLine.textContent = t("doneErrors", { count: counts.events });
   }
-  document.title = result.complete ? "Download complete" : "Download incomplete";
+  document.title = result.complete ? t("titleDone") : t("titleIncomplete");
 
-  if (!result.complete) {
+  const offered = offerZip(files, token);
+  if (!result.complete && offered) {
     banner.hidden = false;
-    banner.textContent =
-      `Incomplete download: ${counts.failures} failed request${counts.failures === 1 ? "" : "s"}. ` +
-      "The zip still contains every response that was fetched.";
+    banner.textContent = t("bannerIncomplete", { count: counts.failures });
   }
-
-  offerZip(files, token);
 }
 
 async function start(): Promise<void> {

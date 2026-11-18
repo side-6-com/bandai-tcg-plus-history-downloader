@@ -1,16 +1,18 @@
 {
   "manifest_version": 3,
-  "name": "Bandai TCG+ History Downloader",
-  "description": "Download your Bandai TCG+ event history as a zip in the CLI's output layout.",
+  "name": "__MSG_extName__",
+  "description": "__MSG_extDescription__",
   "version": "0.0.0",
-  "permissions": ["scripting"],
+  "permissions": [
+    "scripting"
+  ],
   "optional_host_permissions": [
     "https://www.bandai-tcg-plus.com/*",
     "https://api.bandai-tcg-plus.com/*"
   ],
   "incognito": "not_allowed",
   "action": {
-    "default_title": "Download my Bandai TCG+ history",
+    "default_title": "__MSG_actionTitle__",
     "default_popup": "popup.html",
     "default_icon": {
       "128": "icons/icon-128.png"
@@ -18,5 +20,6 @@
   },
   "icons": {
     "128": "icons/icon-128.png"
-  }
+  },
+  "default_locale": "en"
 }

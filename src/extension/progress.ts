@@ -1,16 +1,17 @@
 import type { DownloadProgress } from "../core/types";
+import type { Translate } from "./i18n";
 
 export type EventStep = "detail" | "history" | "deck";
 
 /** Human label for the step the core is currently fetching. */
-export function stepLabel(step: EventStep): string {
+export function stepLabel(step: EventStep, t: Translate): string {
   switch (step) {
     case "detail":
-      return "event details";
+      return t("stepDetail");
     case "history":
-      return "match history";
+      return t("stepHistory");
     case "deck":
-      return "decklist";
+      return t("stepDeck");
   }
 }
 
@@ -27,33 +28,71 @@ export function eventDate(startAt: string | undefined): string | null {
 
 export type EventProgress = Extract<DownloadProgress, { phase: "events" }>;
 
-/** `Event 37 of 212 — 2026-08-22 · match history`. */
-export function eventStatusLine(progress: EventProgress): string {
-  const date = eventDate(progress.startAt);
-  const datePart = date ? ` — ${date}` : "";
-  return `Event ${progress.index} of ${progress.total}${datePart} · ${stepLabel(progress.step)}`;
+/** `Event 37 of 212 · match history`. */
+export function eventStatusLine(progress: EventProgress, t: Translate): string {
+  return t("eventLine", {
+    index: progress.index,
+    total: progress.total,
+    step: stepLabel(progress.step, t),
+  });
 }
 
-export function listStatus(page: number, totalPages?: number): string {
+/**
+ * The event being processed: `Store · Event name · 2026-08-22`. Parts the API
+ * did not provide are left out; the result is empty when none are known.
+ */
+export function eventDetailLine(progress: EventProgress): string {
+  return [
+    progress.organizerName,
+    progress.eventName,
+    eventDate(progress.startAt),
+  ]
+    .filter((part): part is string => !!part)
+    .join(" · ");
+}
+
+export function listStatus(
+  page: number,
+  totalPages: number | undefined,
+  t: Translate,
+): string {
   return totalPages
-    ? `Fetching event list — page ${page} of ${totalPages}`
-    : `Fetching event list — page ${page}`;
+    ? t("listPageOf", { page, total: totalPages })
+    : t("listPage", { page });
 }
 
 export function progressTitle(index: number, total: number): string {
   return `${index}/${total}`;
 }
 
+type DurationUnit = "hour" | "minute" | "second";
+
+function unit(
+  value: number,
+  name: DurationUnit,
+  locale: string,
+  pad: boolean,
+): string {
+  return new Intl.NumberFormat(locale, {
+    style: "unit",
+    unit: name,
+    unitDisplay: "narrow",
+    minimumIntegerDigits: pad ? 2 : 1,
+  }).format(value);
+}
+
 /** Compact duration for the status line: `45s`, `1m 30s`, `2h 05m`. */
-export function formatDuration(ms: number): string {
-  if (ms < 1_000) return "<1s";
+export function formatDuration(ms: number, locale = "en"): string {
+  if (ms < 1_000) return `<${unit(1, "second", locale, false)}`;
   const totalSeconds = Math.max(0, Math.round(ms / 1_000));
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = totalSeconds % 60;
-  if (minutes === 0) return `${seconds}s`;
-  if (minutes < 60) return `${minutes}m ${String(seconds).padStart(2, "0")}s`;
+  if (minutes === 0) return unit(seconds, "second", locale, false);
+  if (minutes < 60) {
+    return `${unit(minutes, "minute", locale, false)} ${unit(seconds, "second", locale, true)}`;
+  }
   const hours = Math.floor(minutes / 60);
-  return `${hours}h ${String(minutes % 60).padStart(2, "0")}m`;
+  return `${unit(hours, "hour", locale, false)} ${unit(minutes % 60, "minute", locale, true)}`;
 }
 
 /**
@@ -78,13 +117,15 @@ export function estimateRemainingMs(
   return (elapsedMs / index) * (total - index);
 }
 
-/** `~2m 30s left`, or null when no estimate is possible yet. */
+/** `About 2m 30s left`, or null when no estimate is possible yet. */
 export function etaText(
   elapsedMs: number,
   index: number,
   total: number,
+  t: Translate,
+  locale = "en",
 ): string | null {
   const remaining = estimateRemainingMs(elapsedMs, index, total);
   if (remaining === null) return null;
-  return `~${formatDuration(remaining)} left`;
+  return t("etaLeft", { time: formatDuration(remaining, locale) });
 }
