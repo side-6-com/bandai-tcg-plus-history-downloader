@@ -62,7 +62,8 @@
   "summaryGames": "ゲーム成績：{record} — 勝率 {rate}",
   "summaryFirst": "1 位の回数：{count}",
   "summaryTopQuarter": "上位 25% の回数：{of} 件中 {count} 件",
-  "summaryBest": "最高順位：{rank} 位",
+  "summaryBest": "最高順位：{players} 人中 {rank} 位",
   "summaryExcluded": "集計外：{count} ラウンド（不戦勝、チーム戦、結果不明）",
-  "summaryNote": "簡易まとめです。詳しい統計は bandai-history のレポートツールをご利用ください。"
+  "summaryNote": "簡易まとめです。詳しい統計は bandai-history のレポートツールをご利用ください。",
+  "summaryBestNoField": "最高順位：{rank} 位"
 }

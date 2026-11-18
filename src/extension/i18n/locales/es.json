@@ -62,7 +62,8 @@
   "summaryGames": "Récord de juegos: {record} — {rate} de victorias",
   "summaryFirst": "Primeros puestos: {count}",
   "summaryTopQuarter": "Top 25 %: {count} de {of} eventos",
-  "summaryBest": "Mejor puesto: {rank}",
+  "summaryBest": "Mejor puesto: {rank} de {players} jugadores",
   "summaryExcluded": "No contadas: {count} rondas (descansos, eventos por equipos, resultados poco claros)",
-  "summaryNote": "Un resumen rápido. Para estadísticas completas, usa la herramienta de informes bandai-history."
+  "summaryNote": "Un resumen rápido. Para estadísticas completas, usa la herramienta de informes bandai-history.",
+  "summaryBestNoField": "Mejor puesto: {rank}"
 }

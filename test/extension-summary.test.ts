@@ -141,11 +141,24 @@ describe("summaryLines game record", () => {
         matches: record,
         games: { ...record },
         finishes: { firstPlace: 17, topQuarter: 42, topQuarterOf: 109, bestRank: 1 },
+        bestFinish: { rank: 1, participants: 24 },
         excludedRounds: 0,
       },
       createTranslator("en"),
     );
     expect(lines.some((l) => l.startsWith("Game record"))).toBe(false);
     expect(lines.some((l) => l.startsWith("Match record: 238-142"))).toBe(true);
+    expect(lines).toContain("Best finish: 1 of 24 players");
+  });
+});
+
+describe("best finish", () => {
+  it("carries the field size of the best result and falls back without one", async () => {
+    const files = await downloadFixtures();
+    const summary = summarizeHistory(files)!;
+    expect(summary.bestFinish?.rank).toBe(summary.finishes.bestRank);
+
+    const none = { ...summary, bestFinish: { rank: 3, participants: null } };
+    expect(summaryLines(none, createTranslator("en"))).toContain("Best finish: 3");
   });
 });

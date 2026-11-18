@@ -299,6 +299,9 @@ async function refreshSaved(): Promise<void> {
       });
   // A finished download can still be topped up with events added since.
   resumeButton.textContent = t(saved.complete ? "updateButton" : "resumeButton");
+  // A finished download keeps its summary visible whenever the page is opened.
+  // (Never hidden here: a run that just ended already showed its own.)
+  if (saved.complete) showSummary(saved.files);
   savedZipButton.hidden = false;
 }
 

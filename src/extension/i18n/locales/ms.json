@@ -62,7 +62,8 @@
   "summaryGames": "Rekod permainan: {record} — kadar kemenangan {rate}",
   "summaryFirst": "Tempat pertama: {count}",
   "summaryTopQuarter": "25% teratas: {count} daripada {of} acara",
-  "summaryBest": "Kedudukan terbaik: {rank}",
+  "summaryBest": "Kedudukan terbaik: {rank} daripada {players} pemain",
   "summaryExcluded": "Tidak dikira: {count} pusingan (bye, acara pasukan, keputusan tidak jelas)",
-  "summaryNote": "Ringkasan pantas. Untuk statistik penuh, gunakan alat laporan bandai-history."
+  "summaryNote": "Ringkasan pantas. Untuk statistik penuh, gunakan alat laporan bandai-history.",
+  "summaryBestNoField": "Kedudukan terbaik: {rank}"
 }

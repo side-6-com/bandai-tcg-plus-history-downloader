@@ -37,6 +37,11 @@ export interface HistorySummary {
     topQuarterOf: number;
     bestRank: number | null;
   };
+  /**
+   * The best finish with its field size: lowest rank, and among equal ranks the
+   * largest known field (a win in a bigger event is the better result).
+   */
+  bestFinish: { rank: number; participants: number | null } | null;
   /** Rounds left out of the record: byes, team events, special or unclear results. */
   excludedRounds: number;
 }
@@ -175,6 +180,7 @@ export function summarizeHistory(files: ReadonlyMap<string, string>): HistorySum
     topQuarter = 0,
     topQuarterOf = 0;
   let bestRank: number | null = null;
+  let bestFinish: { rank: number; participants: number | null } | null = null;
   let excluded = 0;
   let withMatches = 0;
   let first: string | null = null;
@@ -233,6 +239,13 @@ export function summarizeHistory(files: ReadonlyMap<string, string>): HistorySum
     if (rank !== null) {
       if (rank === 1) firstPlace++;
       if (bestRank === null || rank < bestRank) bestRank = rank;
+      if (
+        bestFinish === null ||
+        rank < bestFinish.rank ||
+        (rank === bestFinish.rank && (participants ?? 0) > (bestFinish.participants ?? 0))
+      ) {
+        bestFinish = { rank, participants };
+      }
       if (participants !== null && participants > 1 && rank <= participants) {
         topQuarterOf++;
         if (rank * 4 <= participants) topQuarter++;
@@ -257,6 +270,7 @@ export function summarizeHistory(files: ReadonlyMap<string, string>): HistorySum
     matches: counts(matchWins, matchLosses, matchDraws, matchWins + matchLosses + matchDraws),
     games: counts(gameWins, gameLosses, gameDraws, games),
     finishes: { firstPlace, topQuarter, topQuarterOf, bestRank },
+    bestFinish,
     excludedRounds: excluded,
   };
 }

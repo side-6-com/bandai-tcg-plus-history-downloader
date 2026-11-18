@@ -62,7 +62,8 @@
   "summaryGames": "Game record: {record} — {rate} win rate",
   "summaryFirst": "1st place finishes: {count}",
   "summaryTopQuarter": "Top 25% finishes: {count} of {of} events",
-  "summaryBest": "Best finish: {rank}",
+  "summaryBest": "Best finish: {rank} of {players} players",
   "summaryExcluded": "Not counted: {count} rounds (byes, team events, unclear results)",
-  "summaryNote": "A quick summary. For full stats, use the bandai-history report tool."
+  "summaryNote": "A quick summary. For full stats, use the bandai-history report tool.",
+  "summaryBestNoField": "Best finish: {rank}"
 }

@@ -57,8 +57,13 @@ export function summaryLines(summary: HistorySummary, t: Translate, locale = "en
       }),
     );
   }
-  if (summary.finishes.bestRank !== null) {
-    lines.push(t("summaryBest", { rank: summary.finishes.bestRank }));
+  if (summary.bestFinish) {
+    const { rank, participants } = summary.bestFinish;
+    lines.push(
+      participants
+        ? t("summaryBest", { rank, players: participants })
+        : t("summaryBestNoField", { rank }),
+    );
   }
   if (summary.excludedRounds > 0) {
     lines.push(t("summaryExcluded", { count: summary.excludedRounds }));

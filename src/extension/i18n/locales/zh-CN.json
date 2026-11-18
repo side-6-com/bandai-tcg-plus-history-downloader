@@ -62,7 +62,8 @@
   "summaryGames": "局数记录：{record} — 胜率 {rate}",
   "summaryFirst": "第 1 名次数：{count}",
   "summaryTopQuarter": "前 25% 名次：{of} 场中的 {count} 场",
-  "summaryBest": "最佳名次：第 {rank} 名",
+  "summaryBest": "最佳名次：第 {rank} 名（共 {players} 名玩家）",
   "summaryExcluded": "未计入：{count} 轮（轮空、团体赛、结果不明）",
-  "summaryNote": "这只是简要总览。完整统计请使用 bandai-history 报表工具。"
+  "summaryNote": "这只是简要总览。完整统计请使用 bandai-history 报表工具。",
+  "summaryBestNoField": "最佳名次：第 {rank} 名"
 }
