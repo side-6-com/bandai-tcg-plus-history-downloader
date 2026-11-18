@@ -91,5 +91,6 @@ first drafts and need review by native speakers before a store release.
   until you choose **Delete saved data** or **Start over**. It is personal data at
   rest in your browser profile. The session token is never stored (the pages say so), and a response
   that echoes it is refused instead of saved.
+- After a download the page shows a brief summary (events attended, match and game record, win rate, first-place and top-quarter finishes). It re-implements a small subset of the side-6 `bandai-history` report in `src/extension/summary.ts` and is checked against that report's output in `test/extension-summary.test.ts`; if the report's counting rules change, regenerate `test/fixtures/go-report-overall.json`.
 - The download page lists exactly what the zip contains under "Exactly what the zip
   contains". Keep that list in sync with `docs/output-format.md` when endpoints change.

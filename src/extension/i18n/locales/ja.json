@@ -53,5 +53,16 @@
   "tokenNote": "Bandai のセッショントークンは保存されません。ダウンロードのたびに Bandai のタブから読み取り、ダウンロード中のみお使いのパソコンのメモリ（RAM）上に保持します。",
   "updateButton": "新しいイベントを確認",
   "failuresTitle": "失敗したリクエスト",
-  "stepList": "イベント一覧"
+  "stepList": "イベント一覧",
+  "summaryTitle": "履歴のまとめ",
+  "summaryEvents": "参加イベント数：{total} 件（うち対戦結果あり {withResults} 件）",
+  "summaryNone": "集計できる完了済みの対戦はまだありません。",
+  "summaryRange": "イベント期間：{first} ～ {last}",
+  "summaryMatches": "対戦成績：{record} — 勝率 {rate}（{total} 試合）",
+  "summaryGames": "ゲーム成績：{record} — 勝率 {rate}",
+  "summaryFirst": "1 位の回数：{count}",
+  "summaryTopQuarter": "上位 25% の回数：{of} 件中 {count} 件",
+  "summaryBest": "最高順位：{rank} 位",
+  "summaryExcluded": "集計外：{count} ラウンド（不戦勝、チーム戦、結果不明）",
+  "summaryNote": "簡易まとめです。詳しい統計は bandai-history のレポートツールをご利用ください。"
 }

@@ -53,5 +53,16 @@
   "tokenNote": "你的 Bandai 登入權杖絕不會被儲存：每次下載時才從你的 Bandai 分頁讀取，且在下載進行期間只保留在你電腦的記憶體（RAM）中。",
   "updateButton": "檢查新活動",
   "failuresTitle": "失敗的請求",
-  "stepList": "活動清單"
+  "stepList": "活動清單",
+  "summaryTitle": "你的紀錄總覽",
+  "summaryEvents": "參加過的活動：{total} 場（其中 {withResults} 場有對戰結果）",
+  "summaryNone": "尚無可統計的完成對戰。",
+  "summaryRange": "活動日期：{first} 至 {last}",
+  "summaryMatches": "對戰紀錄：{record} — 勝率 {rate}（{total} 場對戰）",
+  "summaryGames": "局數紀錄：{record} — 勝率 {rate}",
+  "summaryFirst": "第 1 名次數：{count}",
+  "summaryTopQuarter": "前 25% 名次：{of} 場中的 {count} 場",
+  "summaryBest": "最佳名次：第 {rank} 名",
+  "summaryExcluded": "未計入：{count} 輪（輪空、團體賽、結果不明）",
+  "summaryNote": "這只是簡要總覽。完整統計請使用 bandai-history 報表工具。"
 }

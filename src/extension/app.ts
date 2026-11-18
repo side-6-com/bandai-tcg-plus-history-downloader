@@ -7,6 +7,8 @@ import {
 } from "../core";
 import { BANDAI_SITE_URL } from "./hosts";
 import { initPageI18n } from "./i18n";
+import { summarizeHistory } from "./summary";
+import { summaryLines } from "./summaryView";
 import {
   createIndexedDBStore,
   createPersistentStorage,
@@ -45,6 +47,8 @@ const banner = element<HTMLParagraphElement>("banner");
 const downloadArea = element<HTMLDivElement>("download");
 const failureDetails = element<HTMLDetailsElement>("failure-details");
 const failureList = element<HTMLUListElement>("failure-list");
+const summarySection = element<HTMLElement>("summary");
+const summaryList = element<HTMLUListElement>("summary-list");
 const savedSection = element<HTMLElement>("saved");
 const savedInfo = element<HTMLParagraphElement>("saved-info");
 const resumeButton = element<HTMLButtonElement>("resume");
@@ -86,6 +90,8 @@ function resetForNewRun(): void {
   eta.textContent = "";
   failures.textContent = "";
   failureDetails.hidden = true;
+  summarySection.hidden = true;
+  summaryList.replaceChildren();
   failureList.replaceChildren();
   eventDetail.textContent = "";
   baseIndex = null;
@@ -197,6 +203,24 @@ function offerZip(files: ReadonlyMap<string, string>, token: string | null): boo
   return true;
 }
 
+/** Brief report of what was downloaded; never blocks the download itself. */
+function showSummary(files: ReadonlyMap<string, string>): void {
+  try {
+    const summary = summarizeHistory(files);
+    if (!summary) return;
+    summaryList.replaceChildren(
+      ...summaryLines(summary, t, locale).map((line) => {
+        const item = document.createElement("li");
+        item.textContent = line;
+        return item;
+      }),
+    );
+    summarySection.hidden = false;
+  } catch {
+    summarySection.hidden = true;
+  }
+}
+
 const MAX_LISTED_FAILURES = 20;
 
 /** Which request failed, without response bodies or anything credential-like. */
@@ -243,6 +267,7 @@ function finishRun(
   document.title = result.complete ? t("titleDone") : t("titleIncomplete");
 
   renderFailures(result.manifest.failures);
+  showSummary(files);
   const offered = offerZip(files, token);
   if (!result.complete && offered) {
     banner.hidden = false;
@@ -312,6 +337,7 @@ function downloadSaved(): void {
   resetForNewRun();
   statusLine.textContent = t("savedZipReady");
   // Saved files were checked for the token when they were written.
+  showSummary(saved.files);
   offerZip(saved.files, null);
 }
 

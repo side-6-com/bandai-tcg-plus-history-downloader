@@ -53,5 +53,16 @@
   "tokenNote": "Token sesi Bandai anda tidak pernah disimpan: ia dibaca daripada tab Bandai anda bagi setiap muat turun dan hanya disimpan dalam memori (RAM) komputer anda semasa muat turun berjalan.",
   "updateButton": "Semak acara baharu",
   "failuresTitle": "Permintaan yang gagal",
-  "stepList": "senarai acara"
+  "stepList": "senarai acara",
+  "summaryTitle": "Sejarah anda secara ringkas",
+  "summaryEvents": "Acara disertai: {total} ({withResults} dengan keputusan perlawanan)",
+  "summaryNone": "Belum ada perlawanan selesai untuk diringkaskan.",
+  "summaryRange": "Tarikh acara: {first} hingga {last}",
+  "summaryMatches": "Rekod perlawanan: {record} — kadar kemenangan {rate} ({total} perlawanan)",
+  "summaryGames": "Rekod permainan: {record} — kadar kemenangan {rate}",
+  "summaryFirst": "Tempat pertama: {count}",
+  "summaryTopQuarter": "25% teratas: {count} daripada {of} acara",
+  "summaryBest": "Kedudukan terbaik: {rank}",
+  "summaryExcluded": "Tidak dikira: {count} pusingan (bye, acara pasukan, keputusan tidak jelas)",
+  "summaryNote": "Ringkasan pantas. Untuk statistik penuh, gunakan alat laporan bandai-history."
 }

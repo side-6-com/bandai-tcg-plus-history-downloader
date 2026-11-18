@@ -53,5 +53,16 @@
   "tokenNote": "Tu token de sesión de Bandai nunca se guarda: se lee de tu pestaña de Bandai en cada descarga y solo se mantiene en la memoria (RAM) de tu ordenador mientras la descarga está en curso.",
   "updateButton": "Buscar eventos nuevos",
   "failuresTitle": "Solicitudes fallidas",
-  "stepList": "lista de eventos"
+  "stepList": "lista de eventos",
+  "summaryTitle": "Tu historial de un vistazo",
+  "summaryEvents": "Eventos en los que participaste: {total} ({withResults} con resultados de partidas)",
+  "summaryNone": "Aún no hay partidas completadas que resumir.",
+  "summaryRange": "Fechas de los eventos: del {first} al {last}",
+  "summaryMatches": "Récord de partidas: {record} — {rate} de victorias ({total} partidas)",
+  "summaryGames": "Récord de juegos: {record} — {rate} de victorias",
+  "summaryFirst": "Primeros puestos: {count}",
+  "summaryTopQuarter": "Top 25 %: {count} de {of} eventos",
+  "summaryBest": "Mejor puesto: {rank}",
+  "summaryExcluded": "No contadas: {count} rondas (descansos, eventos por equipos, resultados poco claros)",
+  "summaryNote": "Un resumen rápido. Para estadísticas completas, usa la herramienta de informes bandai-history."
 }

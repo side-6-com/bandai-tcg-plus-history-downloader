@@ -1,0 +1,27 @@
+{
+  "eventCount": 4,
+  "excludedRounds": 4,
+  "finishes": {
+    "averagePercentile": null,
+    "bestRank": 1,
+    "events": 2,
+    "percentileEvents": 0,
+    "recordedRanks": 2,
+    "topOneCount": 1,
+    "topOneRate": 50,
+    "topQuarterCount": 0,
+    "topQuarterRate": null
+  },
+  "matches": {
+    "gameDraws": 1,
+    "gameLosses": 5,
+    "gameWinRate": 64.71,
+    "gameWins": 11,
+    "games": 17,
+    "matchDraws": 1,
+    "matchLosses": 1,
+    "matchWinRate": 71.43,
+    "matchWins": 5,
+    "matches": 7
+  }
+}

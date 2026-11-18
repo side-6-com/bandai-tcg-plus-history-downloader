@@ -53,5 +53,16 @@
   "tokenNote": "你的 Bandai 登录令牌绝不会被保存：每次下载时才从你的 Bandai 标签页读取，且在下载进行期间只保留在你电脑的内存（RAM）中。",
   "updateButton": "检查新活动",
   "failuresTitle": "失败的请求",
-  "stepList": "活动列表"
+  "stepList": "活动列表",
+  "summaryTitle": "你的记录总览",
+  "summaryEvents": "参加过的活动：{total} 场（其中 {withResults} 场有对战结果）",
+  "summaryNone": "暂无可统计的已完成对战。",
+  "summaryRange": "活动日期：{first} 至 {last}",
+  "summaryMatches": "对战记录：{record} — 胜率 {rate}（{total} 场对战）",
+  "summaryGames": "局数记录：{record} — 胜率 {rate}",
+  "summaryFirst": "第 1 名次数：{count}",
+  "summaryTopQuarter": "前 25% 名次：{of} 场中的 {count} 场",
+  "summaryBest": "最佳名次：第 {rank} 名",
+  "summaryExcluded": "未计入：{count} 轮（轮空、团体赛、结果不明）",
+  "summaryNote": "这只是简要总览。完整统计请使用 bandai-history 报表工具。"
 }

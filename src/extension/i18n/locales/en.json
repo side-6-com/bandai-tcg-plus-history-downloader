@@ -53,5 +53,16 @@
   "tokenNote": "Your Bandai session token is never stored: it is read from your Bandai tab for each download and kept only in your computer's memory (RAM) while the download runs.",
   "updateButton": "Check for new events",
   "failuresTitle": "Failed requests",
-  "stepList": "event list"
+  "stepList": "event list",
+  "summaryTitle": "Your history at a glance",
+  "summaryEvents": "Events attended: {total} ({withResults} with match results)",
+  "summaryNone": "No completed matches to summarize yet.",
+  "summaryRange": "Event dates: {first} to {last}",
+  "summaryMatches": "Match record: {record} — {rate} win rate ({total} matches)",
+  "summaryGames": "Game record: {record} — {rate} win rate",
+  "summaryFirst": "1st place finishes: {count}",
+  "summaryTopQuarter": "Top 25% finishes: {count} of {of} events",
+  "summaryBest": "Best finish: {rank}",
+  "summaryExcluded": "Not counted: {count} rounds (byes, team events, unclear results)",
+  "summaryNote": "A quick summary. For full stats, use the bandai-history report tool."
 }
