@@ -50,5 +50,7 @@
   "savedZipReady": "Zip muat turun tersimpan sudah sedia.",
   "savedDeleted": "Data tersimpan telah dipadam.",
   "storageUnavailable": "Pelayar ini tidak dapat menyimpan salinan muat turun, jadi ia tidak boleh disambung jika terhenti.",
-  "privacySaved": "Semasa memuat turun, satu salinan disimpan dalam pelayar ini supaya muat turun yang terhenti boleh disambung. Ia kekal sehingga anda menggunakan “Padam data tersimpan”."
+  "privacySaved": "Semasa memuat turun, satu salinan disimpan dalam pelayar ini supaya muat turun yang terhenti boleh disambung. Ia kekal sehingga anda menggunakan “Padam data tersimpan”.",
+  "tokenNote": "Token sesi Bandai anda tidak pernah disimpan: ia dibaca daripada tab Bandai anda bagi setiap muat turun dan hanya disimpan dalam memori.",
+  "updateButton": "Semak acara baharu"
 }

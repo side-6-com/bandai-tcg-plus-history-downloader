@@ -87,9 +87,9 @@ first drafts and need review by native speakers before a store release.
 - While it runs, the download keeps a copy of every response in the extension's own
   IndexedDB (no extra permission; web pages cannot see it). If the download stops
   (closed page, expired session, network), reopen the download page and choose
-  **Resume download**: events already saved are not requested again. The copy stays
+  **Resume download** (or **Check for new events** after a finished one): events already saved are not requested again. The copy stays
   until you choose **Delete saved data** or **Start over**. It is personal data at
-  rest in your browser profile. The session token is never stored, and a response
+  rest in your browser profile. The session token is never stored (the pages say so), and a response
   that echoes it is refused instead of saved.
 - The download page lists exactly what the zip contains under "Exactly what the zip
   contains". Keep that list in sync with `docs/output-format.md` when endpoints change.

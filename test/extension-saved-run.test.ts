@@ -120,3 +120,52 @@ describe("saved run in IndexedDB", () => {
     expect(zip.length).toBeGreaterThan(100);
   });
 });
+
+describe("resuming when new events have appeared", () => {
+  /** Serves the fixture account, optionally hiding events from the list. */
+  function accountFetch(hidden: string[]): FetchLike {
+    const base = fixtureFetch();
+    return async (request) => {
+      const response = await base(request);
+      if (new URL(request.url).pathname !== "/api/user/my/event") return response;
+      const body = JSON.parse(await response.text());
+      body.success.events = body.success.events.filter(
+        (e: { id: number }) => !hidden.includes(String(e.id)),
+      );
+      body.success.total = body.success.events.length;
+      return json(JSON.stringify(body));
+    };
+  }
+
+  it("downloads the new event and leaves finished ones alone", async () => {
+    const store = await createIndexedDBStore(new IDBFactory());
+    const first = createPersistentStorage(store, new Map(), options.authToken);
+    const before = await downloadHistory({ ...options, fetch: accountFetch(["1004"]), storage: first });
+    expect(before.complete).toBe(true);
+    expect(before.manifest.events.map((e) => e.eventID)).toEqual(["1001", "1002", "1003"]);
+
+    const summary = summarizeSavedRun(await store.loadAll())!;
+    expect(summary.complete).toBe(true); // finished, but 1004 appears later
+
+    const calls: string[] = [];
+    const base = accountFetch([]);
+    const after = await downloadHistory({
+      ...options,
+      fetch: async (r) => {
+        calls.push(new URL(r.url).pathname);
+        return base(r);
+      },
+      storage: createPersistentStorage(store, summary.files, options.authToken),
+      resumeFrom: summary.manifest,
+    });
+
+    expect(after.complete).toBe(true);
+    expect(after.manifest.events.map((e) => e.eventID)).toEqual(["1001", "1002", "1003", "1004"]);
+    expect(after.manifest.counts.events).toBe(4);
+    expect(calls.filter((p) => !p.startsWith("/api/user/my/event")).sort()).toEqual([
+      "/api/user/event/1004/history",
+      "/api/user/event/deck/1004",
+    ]);
+    expect(calls).toContain("/api/user/my/event/1004");
+  });
+});

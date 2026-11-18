@@ -50,5 +50,7 @@
   "savedZipReady": "El zip de la descarga guardada está listo.",
   "savedDeleted": "Datos guardados eliminados.",
   "storageUnavailable": "Este navegador no puede guardar una copia de la descarga, así que no podrá reanudarse si se interrumpe.",
-  "privacySaved": "Mientras descargas, se guarda una copia en este navegador para poder reanudar una descarga interrumpida. Se conserva hasta que uses «Eliminar datos guardados»."
+  "privacySaved": "Mientras descargas, se guarda una copia en este navegador para poder reanudar una descarga interrumpida. Se conserva hasta que uses «Eliminar datos guardados».",
+  "tokenNote": "Tu token de sesión de Bandai nunca se guarda: se lee de tu pestaña de Bandai en cada descarga y solo se mantiene en memoria.",
+  "updateButton": "Buscar eventos nuevos"
 }

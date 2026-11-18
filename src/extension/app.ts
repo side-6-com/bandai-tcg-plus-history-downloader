@@ -265,7 +265,8 @@ async function refreshSaved(): Promise<void> {
         done: saved.eventsComplete,
         total: saved.events,
       });
-  resumeButton.hidden = saved.complete;
+  // A finished download can still be topped up with events added since.
+  resumeButton.textContent = t(saved.complete ? "updateButton" : "resumeButton");
   savedZipButton.hidden = false;
 }
 
