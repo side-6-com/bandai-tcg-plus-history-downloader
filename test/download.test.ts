@@ -806,3 +806,49 @@ describe("event list pages whose events are already known", () => {
     expect(second.manifest.failures).toEqual([]);
   });
 });
+
+describe("resuming an event with only some steps saved", () => {
+  async function resumeWith(edit: (event: Record<string, unknown>) => void): Promise<string[]> {
+    const storage = new MemoryStorage();
+    await downloadHistory({ ...baseOptions, fetch: fixtureFetch(), storage });
+    const saved = JSON.parse(storage.files.get("manifest.json")!);
+    edit(saved.events.find((e: { eventID: string }) => e.eventID === "1001"));
+    const calls: Request[] = [];
+    const result = await downloadHistory({
+      ...baseOptions,
+      fetch: fixtureFetch(calls),
+      storage,
+      resumeFrom: saved,
+    });
+    expect(result.complete).toBe(true);
+    return calls
+      .map((c) => new URL(c.url).pathname)
+      .filter((p) => !p.startsWith("/api/user/my/event") || /\/\d+$/.test(p))
+      .filter((p) => p !== "/api/user/my/event")
+      .sort();
+  }
+
+  it("fetches only the detail when the deck was saved but the detail was not", async () => {
+    const paths = await resumeWith((event) => {
+      event.detailComplete = false; // history complete, deck "saved"
+    });
+    expect(paths).toEqual(["/api/user/my/event/1001"]);
+  });
+
+  it("fetches only the deck when the detail and history were saved but the deck was not", async () => {
+    const paths = await resumeWith((event) => {
+      delete event.deck;
+      delete event.deckRaw;
+      delete event.deckFlags;
+    });
+    expect(paths).toEqual(["/api/user/event/deck/1001"]);
+  });
+
+  it("fetches the history and deck when only the detail was saved", async () => {
+    const paths = await resumeWith((event) => {
+      event.historyComplete = false;
+      event.deck = "failed";
+    });
+    expect(paths).toEqual(["/api/user/event/1001/history", "/api/user/event/deck/1001"]);
+  });
+});
