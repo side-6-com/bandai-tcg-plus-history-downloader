@@ -128,3 +128,24 @@ describe("summaryLines", () => {
     ]);
   });
 });
+
+describe("summaryLines game record", () => {
+  it("is left out when it equals the match record", () => {
+    const record = { wins: 238, losses: 142, draws: 0, total: 380, winRate: 62.63 };
+    const lines = summaryLines(
+      {
+        eventsDownloaded: 141,
+        eventsWithMatches: 109,
+        firstEventDate: null,
+        lastEventDate: null,
+        matches: record,
+        games: { ...record },
+        finishes: { firstPlace: 17, topQuarter: 42, topQuarterOf: 109, bestRank: 1 },
+        excludedRounds: 0,
+      },
+      createTranslator("en"),
+    );
+    expect(lines.some((l) => l.startsWith("Game record"))).toBe(false);
+    expect(lines.some((l) => l.startsWith("Match record: 238-142"))).toBe(true);
+  });
+});

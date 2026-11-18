@@ -36,7 +36,11 @@ export function summaryLines(summary: HistorySummary, t: Translate, locale = "en
       total: summary.matches.total,
     }),
   );
-  if (summary.games.total > 0) {
+  // Some events record one game per match, so the two records coincide.
+  const gamesAddInfo =
+    summary.games.total > 0 &&
+    formatRecord(summary.games) !== formatRecord(summary.matches);
+  if (gamesAddInfo) {
     lines.push(
       t("summaryGames", {
         record: formatRecord(summary.games),
