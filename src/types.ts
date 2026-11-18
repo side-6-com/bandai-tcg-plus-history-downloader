@@ -97,8 +97,15 @@ export interface DownloadOptions {
   storage: HistoryStorage;
   /** Passed to X-Authentication exactly as supplied. Never read from storage. */
   authToken: string;
-  /** Optional progress output; browser callers can render these messages in UI. */
+  /** Optional progress output; the CLI prints these messages to stderr. */
   onProgress?: (message: string) => void;
+  /** Structured progress for UIs; emitted at the same points as onProgress. */
+  onProgressEvent?: (progress: DownloadProgress) => void;
+  /**
+   * Sent as User-Agent only when set. Browsers forbid overriding it, so the
+   * extension leaves this unset; the Node CLI sends a mobile-browser UA.
+   */
+  userAgent?: string;
   config?: ConfigOverrides;
   sleep?: Sleep;
   now?: () => number;
@@ -108,6 +115,25 @@ export interface DownloadOptions {
    */
   generation?: string;
 }
+
+export type DownloadProgress =
+  | {
+      phase: "lists";
+      gameTitleID: number;
+      /** 1-based page number being fetched. */
+      page: number;
+      totalPages?: number;
+    }
+  | {
+      phase: "events";
+      /** 1-based position in fetch order. */
+      index: number;
+      total: number;
+      eventID: string;
+      startAt?: string;
+      step: "detail" | "history";
+    }
+  | { phase: "done"; complete: boolean; failures: number };
 
 export interface RawHttpResponse {
   status: number;

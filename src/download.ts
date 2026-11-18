@@ -126,6 +126,7 @@ export async function downloadHistory(
   options: DownloadOptions,
 ): Promise<DownloadResult> {
   const progress = options.onProgress ?? (() => {});
+  const emit = options.onProgressEvent ?? (() => {});
   const config = resolveConfig(options.config);
   const sleep =
     options.sleep ??
@@ -137,6 +138,7 @@ export async function downloadHistory(
     options.authToken,
     sleep,
     now,
+    options.userAgent,
   );
 
   const generation = createGeneration(now(), options.generation);
@@ -267,6 +269,14 @@ export async function downloadHistory(
       progress(
         `Fetching event list for game ${gameTitleID}, page ${pageIndex + 1} (offset ${offset})...`,
       );
+      emit({
+        phase: "lists",
+        gameTitleID,
+        page: pageIndex + 1,
+        ...(total === null
+          ? {}
+          : { totalPages: Math.ceil(total / config.pageLimit) }),
+      });
       try {
         response = await client.listMyEvents(gameTitleID, offset);
       } catch (error) {
@@ -396,6 +406,14 @@ export async function downloadHistory(
       progress(
         `Fetching event details for event ${event.eventID} (${eventIndex + 1} of ${eventsToFetch.length})...`,
       );
+      emit({
+        phase: "events",
+        index: eventIndex + 1,
+        total: eventsToFetch.length,
+        eventID: event.eventID,
+        ...(event.startAt ? { startAt: event.startAt } : {}),
+        step: "detail",
+      });
       try {
         const detail = await client.getMyEvent(event.eventID);
         await options.storage.writeText(
@@ -421,6 +439,14 @@ export async function downloadHistory(
       progress(
         `Fetching match history for event ${event.eventID} (${eventIndex + 1} of ${eventsToFetch.length})...`,
       );
+      emit({
+        phase: "events",
+        index: eventIndex + 1,
+        total: eventsToFetch.length,
+        eventID: event.eventID,
+        ...(event.startAt ? { startAt: event.startAt } : {}),
+        step: "history",
+      });
       try {
         const history = await client.getEventHistory(event.eventID);
         await options.storage.writeText(
@@ -446,6 +472,11 @@ export async function downloadHistory(
   }
 
   await writeManifest(true);
+  emit({
+    phase: "done",
+    complete: manifest.complete,
+    failures: failures.length,
+  });
 
   return { manifest, complete: manifest.complete, fatalError };
 }

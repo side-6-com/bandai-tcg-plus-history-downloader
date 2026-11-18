@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { downloadHistory } from "../src/download";
-import type { FetchLike, HistoryStorage } from "../src/types";
+import type { DownloadProgress, FetchLike, HistoryStorage } from "../src/types";
 
 const fixtures = join(import.meta.dirname, "fixtures");
 
@@ -533,5 +533,46 @@ describe("generated contract", () => {
     expect(spec.components.schemas.UserMyEventGetResponse).toBeDefined();
     expect(spec.components.schemas.UserMyEventListSuccessResponse).toBeDefined();
     expect(spec.components.schemas.UserEventListSuccessResponse).toBeUndefined();
+  });
+});
+
+describe("userAgent and structured progress", () => {
+  it("omits User-Agent unless one is supplied", async () => {
+    const calls: Request[] = [];
+    await downloadHistory({
+      ...baseOptions,
+      fetch: fixtureFetch(calls),
+      storage: new MemoryStorage(),
+    });
+    expect(calls.length).toBeGreaterThan(0);
+    for (const call of calls) expect(call.headers.has("User-Agent")).toBe(false);
+
+    const withUA: Request[] = [];
+    await downloadHistory({
+      ...baseOptions,
+      fetch: fixtureFetch(withUA),
+      storage: new MemoryStorage(),
+      userAgent: "test-agent/1",
+    });
+    for (const call of withUA) expect(call.headers.get("User-Agent")).toBe("test-agent/1");
+  });
+
+  it("emits rising event indexes and a final done event", async () => {
+    const events: DownloadProgress[] = [];
+    const result = await downloadHistory({
+      ...baseOptions,
+      fetch: fixtureFetch(),
+      storage: new MemoryStorage(),
+      onProgressEvent: (progress) => events.push(progress),
+    });
+
+    expect(events.some((e) => e.phase === "lists")).toBe(true);
+    const steps = events.filter((e) => e.phase === "events");
+    const indexes = steps.map((e) => e.index);
+    expect(indexes[0]).toBe(1);
+    expect(indexes.at(-1)).toBe(steps[0].total);
+    expect([...indexes].sort((a, b) => a - b)).toEqual(indexes);
+    expect(new Set(steps.map((e) => e.step))).toEqual(new Set(["detail", "history"]));
+    expect(events.at(-1)).toEqual({ phase: "done", complete: result.complete, failures: 0 });
   });
 });

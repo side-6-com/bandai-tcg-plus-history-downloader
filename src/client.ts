@@ -77,6 +77,7 @@ export class BandaiApiClient {
     authToken: string,
     private readonly sleep: Sleep,
     private readonly now: () => number,
+    userAgent?: string,
   ) {
     if (!authToken) {
       throw new Error("an X-Authentication token is required");
@@ -89,8 +90,7 @@ export class BandaiApiClient {
         // Bearer prefix, trim it, or log it.
         "X-Authentication": authToken,
         Accept: "application/json",
-        "User-Agent":
-          "Mozilla/5.0 (Linux; Android 10; Nokia 1) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/86.0.4240.75 Mobile Safari/537.36",
+        ...(userAgent ? { "User-Agent": userAgent } : {}),
       },
     });
     // openapi-fetch consumes a non-2xx body into `error` before callers see it.
