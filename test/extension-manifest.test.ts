@@ -1,0 +1,58 @@
+import { describe, expect, it } from "vitest";
+
+import { BANDAI_HOST_PERMISSIONS } from "../src/extension/hosts";
+import {
+  buildManifest,
+  GECKO_EXTENSION_ID,
+} from "../src/extension/manifest";
+
+const EXPECTED_HOSTS = [
+  "https://www.bandai-tcg-plus.com/*",
+  "https://api.bandai-tcg-plus.com/*",
+];
+
+describe("buildManifest", () => {
+  it("builds a Chrome MV3 manifest with exactly the required permissions", () => {
+    const manifest = buildManifest("chrome", "1.2.3");
+
+    expect(manifest.manifest_version).toBe(3);
+    expect(manifest.version).toBe("1.2.3");
+    expect(manifest.permissions).toEqual(["scripting"]);
+    expect(manifest.optional_host_permissions).toEqual(EXPECTED_HOSTS);
+    expect(manifest.incognito).toBe("not_allowed");
+    expect(manifest.action.default_popup).toBe("popup.html");
+    expect(manifest).not.toHaveProperty("web_accessible_resources");
+    expect(manifest).not.toHaveProperty("content_security_policy");
+    expect(manifest).not.toHaveProperty("browser_specific_settings");
+  });
+
+  it("adds the gecko settings only for Firefox", () => {
+    const manifest = buildManifest("firefox", "1.2.3");
+
+    expect(manifest.optional_host_permissions).toEqual(EXPECTED_HOSTS);
+    expect(manifest.browser_specific_settings).toEqual({
+      gecko: {
+        id: GECKO_EXTENSION_ID,
+        strict_min_version: "128.0",
+        data_collection_permissions: { required: ["none"] },
+      },
+    });
+    expect(manifest.browser_specific_settings?.gecko.id).toBe(
+      "bandai-tcg-history-downloader@side-6.com",
+    );
+  });
+
+  it("shares the host list with the runtime permission request", () => {
+    const manifest = buildManifest("chrome", "1.2.3");
+    expect(manifest.optional_host_permissions).toEqual([
+      ...BANDAI_HOST_PERMISSIONS,
+    ]);
+  });
+
+  it("does not share mutable nested objects between builds", () => {
+    const first = buildManifest("chrome", "1.0.0");
+    first.permissions.push("tabs");
+    const second = buildManifest("chrome", "1.0.0");
+    expect(second.permissions).toEqual(["scripting"]);
+  });
+});

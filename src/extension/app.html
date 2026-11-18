@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Bandai TCG+ history</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body class="app">
+    <main>
+      <h1>Bandai TCG+ history</h1>
+      <p>
+        Downloads your event list, event details, match histories and registered
+        decklists into a zip with the CLI's layout.
+      </p>
+
+      <button id="start" type="button">Download my history</button>
+      <div id="picker" aria-label="Bandai TCG+ tabs" hidden></div>
+
+      <section class="progress-block">
+        <progress id="progress" max="1"></progress>
+        <p id="status" aria-live="polite">Ready.</p>
+        <p class="meta">
+          <span id="eta"></span>
+          <span id="failures"></span>
+        </p>
+        <p id="deck-count" class="muted"></p>
+      </section>
+
+      <p id="banner" class="banner" hidden></p>
+      <div id="download"></div>
+
+      <p class="privacy">
+        The zip is personal data: it includes opponents' names and membership
+        numbers. Nothing is uploaded anywhere.
+      </p>
+    </main>
+    <script src="app.js"></script>
+  </body>
+</html>

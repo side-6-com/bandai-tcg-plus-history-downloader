@@ -1,0 +1,158 @@
+:root {
+  color-scheme: light dark;
+  --fg: #1f2433;
+  --muted: #5b6375;
+  --bg: #f7f8fb;
+  --panel: #ffffff;
+  --border: #d7dbe4;
+  --accent: #2f4b8f;
+  --accent-fg: #ffffff;
+  --warn-bg: #fff4d6;
+  --warn-fg: #6b4b00;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fg: #e8eaf0;
+    --muted: #a5acbd;
+    --bg: #151821;
+    --panel: #1d2130;
+    --border: #333a4d;
+    --accent: #8aa4e8;
+    --accent-fg: #10131c;
+    --warn-bg: #3a2f12;
+    --warn-fg: #ffe1a0;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: var(--fg);
+  background: var(--bg);
+}
+
+body.popup {
+  width: 340px;
+}
+
+body.app {
+  padding: 24px 16px;
+}
+
+main {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 16px;
+}
+
+body.popup main {
+  border: 0;
+  border-radius: 0;
+}
+
+h1 {
+  font-size: 17px;
+  margin: 0 0 8px;
+}
+
+p {
+  margin: 0 0 12px;
+}
+
+button {
+  font: inherit;
+  font-weight: 600;
+  color: var(--accent-fg);
+  background: var(--accent);
+  border: 0;
+  border-radius: 7px;
+  padding: 8px 14px;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+button.secondary {
+  color: var(--fg);
+  background: transparent;
+  border: 1px solid var(--border);
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.message:empty,
+.meta:empty,
+#deck-count:empty {
+  display: none;
+}
+
+.progress-block {
+  margin: 16px 0;
+}
+
+progress {
+  width: 100%;
+  height: 12px;
+}
+
+#status {
+  margin: 8px 0 0;
+  font-weight: 600;
+}
+
+.meta {
+  display: flex;
+  gap: 12px;
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.banner {
+  margin: 12px 0;
+  padding: 10px 12px;
+  border-radius: 7px;
+  background: var(--warn-bg);
+  color: var(--warn-fg);
+}
+
+.privacy {
+  font-size: 12px;
+  color: var(--muted);
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+  margin-bottom: 0;
+}
+
+#download a {
+  display: inline-block;
+  margin: 4px 0 12px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+#picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+#picker[hidden] {
+  display: none;
+}
+
+#picker button {
+  text-align: left;
+}

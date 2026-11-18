@@ -15,17 +15,19 @@
     "format": "oxfmt ."
   },
   "dependencies": {
+    "fflate": "^0.8.3",
     "openapi-fetch": "^0.15.2"
   },
   "devDependencies": {
+    "@types/chrome": "^0.3.7",
     "@types/node": "^25.9.9",
     "openapi-typescript": "^7.13.0",
+    "oxfmt": "^0.68.0",
+    "oxlint": "^1.94.0",
     "tsx": "^4.23.15",
     "typescript": "5.9.3",
     "vitest": "^5.1.1",
-    "yaml": "^2.9.1",
-    "oxlint": "^1.94.0",
-    "oxfmt": "^0.68.0"
+    "yaml": "^2.9.1"
   },
   "packageManager": "pnpm@12.18.0"
 }

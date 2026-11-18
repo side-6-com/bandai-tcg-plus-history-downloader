@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Bandai TCG+ history downloader</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body class="popup">
+    <main>
+      <h1>Bandai TCG+ history</h1>
+      <p>
+        Downloads your own event list, event details, match histories and
+        registered decklists from Bandai TCG+ into a zip with the same layout as
+        the CLI.
+      </p>
+      <button id="start" type="button">Download my history</button>
+      <p id="message" class="message" aria-live="polite"></p>
+      <p class="privacy">
+        The zip is personal data: it includes opponents' names and membership
+        numbers. Nothing is uploaded anywhere.
+      </p>
+    </main>
+    <script src="popup.js"></script>
+  </body>
+</html>
