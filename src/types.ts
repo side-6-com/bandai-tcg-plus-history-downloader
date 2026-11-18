@@ -175,11 +175,17 @@ export interface ManifestEvent {
   /**
    * Registered decklist. Absent when decks were not requested. "saved": the
    * event has a registered deck and deckRaw points at it. "none": the event
-   * has no decklist (deckRaw is set only if a 200 body was received).
+   * has no registered deck; nothing is saved.
    * "failed": the request failed and the run is incomplete.
    */
   deck?: "saved" | "none" | "failed";
   deckRaw?: string;
+  /**
+   * `is_event_deck_registration_accepting` / `is_deck_register` from the deck
+   * response, to tell "registration still open, nothing registered yet" from
+   * "closed". `registered_deck` alone decides `deck`; these are context.
+   */
+  deckFlags?: { accepting?: boolean; registered?: boolean };
   source: string;
 }
 

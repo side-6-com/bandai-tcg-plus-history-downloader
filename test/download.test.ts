@@ -50,8 +50,9 @@ function fixtureFetch(calls: Request[] = []): FetchLike {
     }
     const deck = url.pathname.match(/^\/api\/user\/event\/deck\/(\d+)$/);
     if (deck) {
-      // Only event 1001 registered a deck; the API answers the rest with 404.
+      // Only 1001 registered a deck; 1002 answers 200 without registered_deck; the rest 404.
       if (deck[1] === "1001") return jsonResponse(fixture("raw/event-decks/1001.json"));
+      if (deck[1] === "1002") return jsonResponse(fixture("raw/event-decks/none.json"));
       return jsonResponse(JSON.stringify({ error: { code: 404 } }), 404);
     }
     throw new Error(`unmocked Bandai request: ${request.method} ${url.pathname}`);
@@ -602,6 +603,10 @@ describe("registered decklists", () => {
       deck: "saved",
       deckRaw: "generations/fixture-run/raw/event-decks/1001.json",
     });
+    expect(storage.files.has("generations/fixture-run/raw/event-decks/1002.json")).toBe(false);
+    expect(byID.get("1001")?.deckFlags).toEqual({ accepting: true, registered: true });
+    expect(byID.get("1002")?.deckFlags).toEqual({ accepting: false, registered: false });
+    expect(byID.get("1003")?.deckFlags).toBeUndefined();
     for (const id of ["1002", "1003", "1004"]) {
       expect(byID.get(id)?.deck).toBe("none");
       expect(byID.get(id)?.deckRaw).toBeUndefined();

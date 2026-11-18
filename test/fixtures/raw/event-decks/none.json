@@ -1,0 +1,31 @@
+{
+  "success": {
+    "code": 200,
+    "my_deck_list": [
+      {
+        "id": 100001,
+        "name": "Fixture Deck",
+        "createdAt": "2026-01-01T00:00:00+00:00",
+        "updatedAt": "2026-01-02T00:00:00+00:00",
+        "deckId": 200001,
+        "deckCode": "FIXTURECODE0001",
+        "urlCode": "Fixture.Fixture.Fixture!!!",
+        "exampleCardId": 300001,
+        "imageUrl": "https:\/\/files.bandai-tcg-plus.com\/card_image\/GC-EN\/GD01\/GD01-100_EN_dummy_sample.png",
+        "basicGameFormatId": 139,
+        "my_deck_id": 100001,
+        "deck_code": "FIXTURECODE0001",
+        "deck_name": "Fixture Deck",
+        "tcg_plus_d_deck_version": false,
+        "deck_regulation_flg": true
+      }
+    ],
+    "team_status_id": 10,
+    "game_title_id": 16,
+    "is_event_deck_registration_accepting": false,
+    "is_deck_register": false,
+    "is_over_deck_registration_deadline": false,
+    "is_individual_checkined": false,
+    "can_change_deck": false
+  }
+}

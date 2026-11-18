@@ -11,7 +11,7 @@ the Go reader in side-6 (`apps/go-backend/parser/bandaihistory`).
       my-events/game-<id>/page-<n>.json
       my-event-details/<eventID>.json
       event-history/<eventID>.json
-      event-decks/<eventID>.json      (only when a 200 body was received)
+      event-decks/<eventID>.json      (only for events with a registered deck)
 ```
 
 Every response body is stored in full and byte-for-byte as received. Each run
@@ -48,10 +48,16 @@ per-event manifest entry records the outcome in `deck`:
 
 - `saved`: the event has a registered deck (`success.registered_deck`); `deckRaw`
   points at the raw response.
-- `none`: the event has no decklist. A 4xx answer is a fact about the event, not
-  a failure. A 200 body without `registered_deck` is kept at `deckRaw`.
+- `none`: the event has no registered deck. The API normally answers 200 with
+  only the player's own unrelated `my_deck_list` and no `registered_deck`; that
+  body is not saved. A 4xx answer is also `none`, not a failure.
 - `failed`: the request failed after retries (or returned malformed JSON); this adds a
   `scope: "deck"` entry to `failures` and makes the run incomplete.
+
+`deckFlags` (`accepting`, `registered`) carries the response's
+`is_event_deck_registration_accepting` and `is_deck_register`, so a reader can tell an
+event whose registration is still open from one that never collected decks. Only
+`registered_deck` decides `saved`.
 
 `deck` and `deckRaw` are absent when decks were not requested, and
 `counts.decksSaved` counts `saved` events. These are additive fields; the

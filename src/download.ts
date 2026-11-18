@@ -100,11 +100,29 @@ function requireHistory(
   return success;
 }
 
-/** A registered deck is `success.registered_deck`; other 200s mean no deck. */
+/** A registered deck is `success.registered_deck`; other 200s mean no deck
+ * (the body then only lists the player's own unrelated decks). */
 function hasRegisteredDeck(payload: unknown): boolean {
   const root = object(payload);
   const success = root && object(root.success);
   return !!(success && object(success.registered_deck));
+}
+
+function deckFlags(
+  payload: unknown,
+): { accepting?: boolean; registered?: boolean } | undefined {
+  const root = object(payload);
+  const success = root && object(root.success);
+  if (!success) return undefined;
+  const flags = {
+    ...(typeof success.is_event_deck_registration_accepting === "boolean"
+      ? { accepting: success.is_event_deck_registration_accepting }
+      : {}),
+    ...(typeof success.is_deck_register === "boolean"
+      ? { registered: success.is_deck_register }
+      : {}),
+  };
+  return Object.keys(flags).length > 0 ? flags : undefined;
 }
 
 function listEvents(payload: unknown): {
@@ -500,14 +518,21 @@ export async function downloadHistory(
       });
       try {
         const deck = await client.getEventDeck(event.eventID);
-        const saved = !deck.parseError && hasRegisteredDeck(deck.json);
-        await options.storage.writeText(
-          deckRawPath(event.eventID),
-          formatResponse(deck),
-        );
-        event.deckRaw = deckRawPath(event.eventID);
         if (deck.parseError) throw new Error(deck.parseError);
-        event.deck = saved ? "saved" : "none";
+        // Without registered_deck the body only lists the player's own
+        // unrelated decks, so it is not kept.
+        const flags = deckFlags(deck.json);
+        if (flags) event.deckFlags = flags;
+        if (hasRegisteredDeck(deck.json)) {
+          await options.storage.writeText(
+            deckRawPath(event.eventID),
+            formatResponse(deck),
+          );
+          event.deckRaw = deckRawPath(event.eventID);
+          event.deck = "saved";
+        } else {
+          event.deck = "none";
+        }
       } catch (error) {
         if (
           error instanceof BandaiRequestError &&
