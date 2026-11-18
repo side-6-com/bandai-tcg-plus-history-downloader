@@ -13,12 +13,14 @@ export class ExportBlockedError extends Error {
 /**
  * Defence in depth: the token must never leave the machine inside the zip. The
  * message deliberately does not include the token or the offending path.
+ * `null` means no token is at hand (re-exporting a saved run, whose files were
+ * already checked when they were written).
  */
 export function assertNoTokenLeak(
   files: ReadonlyMap<string, string>,
-  token: string,
+  token: string | null,
 ): void {
-  if (token.length === 0) return;
+  if (!token) return;
   for (const contents of files.values()) {
     if (contents.includes(token)) throw new ExportBlockedError();
   }
@@ -30,7 +32,7 @@ export function assertNoTokenLeak(
  */
 export function buildHistoryZip(
   files: ReadonlyMap<string, string>,
-  token: string,
+  token: string | null,
 ): Uint8Array {
   assertNoTokenLeak(files, token);
   const entries: Record<string, Uint8Array> = {};

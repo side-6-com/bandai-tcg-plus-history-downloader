@@ -136,6 +136,28 @@ progress {
   display: none;
 }
 
+.saved {
+  margin: 12px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+}
+
+.saved p {
+  margin: 0 0 8px;
+}
+
+.saved-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.saved[hidden],
+.saved-actions [hidden] {
+  display: none;
+}
+
 details.privacy summary {
   cursor: pointer;
   font-weight: 600;

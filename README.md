@@ -84,8 +84,12 @@ first drafts and need review by native speakers before a store release.
 
 - A signed-in Bandai TCG+ tab must be open when a download **starts**: the extension
   reads your session from that tab once. After that the tab can be closed.
-- A download is not resumable. It lives in memory on the download page, so closing
-  that page loses it. A run that stops partway (for example an expired session)
-  still offers the zip of everything fetched so far.
+- While it runs, the download keeps a copy of every response in the extension's own
+  IndexedDB (no extra permission; web pages cannot see it). If the download stops
+  (closed page, expired session, network), reopen the download page and choose
+  **Resume download**: events already saved are not requested again. The copy stays
+  until you choose **Delete saved data** or **Start over**. It is personal data at
+  rest in your browser profile. The session token is never stored, and a response
+  that echoes it is refused instead of saved.
 - The download page lists exactly what the zip contains under "Exactly what the zip
   contains". Keep that list in sync with `docs/output-format.md` when endpoints change.

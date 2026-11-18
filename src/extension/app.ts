@@ -6,25 +6,23 @@ import {
 } from "../core";
 import { BANDAI_SITE_URL } from "./hosts";
 import { initPageI18n } from "./i18n";
-import { createMemoryStorage } from "./memoryStorage";
+import {
+  createIndexedDBStore,
+  createPersistentStorage,
+  summarizeSavedRun,
+  type SavedRunStore,
+  type SavedRunSummary,
+} from "./savedRun";
 import {
   etaText,
+  eventDate,
   eventDetailLine,
   eventStatusLine,
   listStatus,
   progressTitle,
 } from "./progress";
-import {
-  listTokenTabs,
-  readTokenFromTab,
-  selectTokenTab,
-  type TokenTab,
-} from "./token";
-import {
-  buildHistoryZip,
-  ExportBlockedError,
-  zipFileName,
-} from "./zip";
+import { listTokenTabs, readTokenFromTab, selectTokenTab, type TokenTab } from "./token";
+import { buildHistoryZip, ExportBlockedError, zipFileName } from "./zip";
 
 const { locale, t } = initPageI18n();
 
@@ -44,10 +42,20 @@ const failures = element<HTMLSpanElement>("failures");
 const deckCount = element<HTMLParagraphElement>("deck-count");
 const banner = element<HTMLParagraphElement>("banner");
 const downloadArea = element<HTMLDivElement>("download");
+const savedSection = element<HTMLElement>("saved");
+const savedInfo = element<HTMLParagraphElement>("saved-info");
+const resumeButton = element<HTMLButtonElement>("resume");
+const savedZipButton = element<HTMLButtonElement>("saved-zip");
+const deleteSavedButton = element<HTMLButtonElement>("delete-saved");
 
 let blobURL: string | null = null;
 let running = false;
 let runStartedAt = 0;
+/** Index of the first event this run actually requests (earlier ones were
+ * already saved when resuming), so the time estimate ignores skipped events. */
+let baseIndex: number | null = null;
+let store: SavedRunStore | null = null;
+let saved: SavedRunSummary | null = null;
 
 function revokeBlobURL(): void {
   if (!blobURL) return;
@@ -75,6 +83,7 @@ function resetForNewRun(): void {
   eta.textContent = "";
   failures.textContent = "";
   eventDetail.textContent = "";
+  baseIndex = null;
   statusLine.textContent = t("statusStarting");
   setProgress(0, 1);
   document.title = t("appTitle");
@@ -85,8 +94,7 @@ function showError(error: unknown): void {
     statusLine.textContent = t("sessionExpired");
     return;
   }
-  statusLine.textContent =
-    error instanceof Error ? error.message : t("unexpectedError");
+  statusLine.textContent = error instanceof Error ? error.message : t("unexpectedError");
 }
 
 function pickTab(tabs: readonly TokenTab[]): Promise<TokenTab> {
@@ -144,11 +152,7 @@ async function acquireToken(): Promise<string | null> {
 function handleProgress(progress: DownloadProgress): void {
   if (progress.phase === "lists") {
     setProgress(0, 1);
-    statusLine.textContent = listStatus(
-      progress.page,
-      progress.totalPages,
-      t,
-    );
+    statusLine.textContent = listStatus(progress.page, progress.totalPages, t);
     return;
   }
 
@@ -159,10 +163,11 @@ function handleProgress(progress: DownloadProgress): void {
     statusLine.textContent = eventStatusLine(progress, t);
     eventDetail.textContent = eventDetailLine(progress);
     document.title = progressTitle(progress.index, progress.total);
+    if (baseIndex === null) baseIndex = progress.index;
     const remaining = etaText(
       Date.now() - runStartedAt,
-      progress.index,
-      progress.total,
+      progress.index - baseIndex,
+      progress.total - baseIndex,
       t,
       locale,
     );
@@ -177,7 +182,7 @@ function handleProgress(progress: DownloadProgress): void {
 }
 
 /** Returns false when the leak guard blocked the export. */
-function offerZip(files: ReadonlyMap<string, string>, token: string): boolean {
+function offerZip(files: ReadonlyMap<string, string>, token: string | null): boolean {
   let bytes: Uint8Array;
   try {
     bytes = buildHistoryZip(files, token);
@@ -238,10 +243,36 @@ function finishRun(
   }
 }
 
-async function start(): Promise<void> {
+function setBusy(busy: boolean): void {
+  running = busy;
+  startButton.disabled = busy;
+  resumeButton.disabled = busy;
+  savedZipButton.disabled = busy;
+  deleteSavedButton.disabled = busy;
+}
+
+/** Reads what a previous run left in this browser and shows the options. */
+async function refreshSaved(): Promise<void> {
+  saved = store ? summarizeSavedRun(await store.loadAll()) : null;
+  savedSection.hidden = saved === null;
+  startButton.textContent = t(saved ? "startOverButton" : "startButton");
+  if (!saved) return;
+  const date = eventDate(saved.manifest.generatedAt) ?? "";
+  savedInfo.textContent = saved.complete
+    ? t("savedComplete", { date, events: saved.events })
+    : t("savedIncomplete", {
+        date,
+        done: saved.eventsComplete,
+        total: saved.events,
+      });
+  resumeButton.hidden = saved.complete;
+  savedZipButton.hidden = false;
+}
+
+async function start(mode: "new" | "resume"): Promise<void> {
   if (running) return;
-  running = true;
-  startButton.disabled = true;
+  setBusy(true);
+  const resuming = mode === "resume" ? saved : null;
   resetForNewRun();
   runStartedAt = Date.now();
 
@@ -249,24 +280,62 @@ async function start(): Promise<void> {
     const token = await acquireToken();
     if (!token) return;
 
-    const storage = createMemoryStorage();
+    // Only after the token is in hand is it safe to discard the old run.
+    if (!resuming) await store?.clear();
+    const storage = createPersistentStorage(store, resuming ? resuming.files : new Map(), token);
     const result = await downloadHistory({
       fetch: (request) => fetch(request),
       storage,
       authToken: token,
       onProgressEvent: handleProgress,
+      ...(resuming ? { resumeFrom: resuming.manifest } : {}),
     });
     finishRun(result, storage.files, token);
+    await refreshSaved();
   } catch (error) {
     showError(error);
   } finally {
-    running = false;
-    startButton.disabled = false;
+    setBusy(false);
   }
 }
 
+function downloadSaved(): void {
+  if (!saved) return;
+  resetForNewRun();
+  statusLine.textContent = t("savedZipReady");
+  // Saved files were checked for the token when they were written.
+  offerZip(saved.files, null);
+}
+
+async function deleteSaved(): Promise<void> {
+  if (running) return;
+  await store?.clear();
+  resetForNewRun();
+  statusLine.textContent = t("savedDeleted");
+  await refreshSaved();
+}
+
 startButton.addEventListener("click", () => {
-  void start();
+  void start("new");
 });
+resumeButton.addEventListener("click", () => {
+  void start("resume");
+});
+savedZipButton.addEventListener("click", downloadSaved);
+deleteSavedButton.addEventListener("click", () => {
+  void deleteSaved();
+});
+
+void (async () => {
+  try {
+    store = await createIndexedDBStore();
+  } catch {
+    // No local storage: the download still works, it just cannot be resumed.
+    store = null;
+    banner.hidden = false;
+    banner.textContent = t("storageUnavailable");
+  }
+  await refreshSaved();
+})();
 
 window.addEventListener("pagehide", revokeBlobURL);

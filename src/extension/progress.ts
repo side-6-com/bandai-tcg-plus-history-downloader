@@ -38,14 +38,14 @@ export function eventStatusLine(progress: EventProgress, t: Translate): string {
 }
 
 /**
- * The event being processed: `Store · Event name · 2026-08-22`. Parts the API
+ * The event being processed: `2026-08-22 · Event name · Store`. Parts the API
  * did not provide are left out; the result is empty when none are known.
  */
 export function eventDetailLine(progress: EventProgress): string {
   return [
-    progress.organizerName,
-    progress.eventName,
     eventDate(progress.startAt),
+    progress.eventName,
+    progress.organizerName,
   ]
     .filter((part): part is string => !!part)
     .join(" · ");

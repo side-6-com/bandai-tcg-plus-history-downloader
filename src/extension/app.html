@@ -17,6 +17,20 @@
       <button id="start" type="button" data-i18n="startButton">
         Download my history
       </button>
+      <section id="saved" class="saved" hidden>
+        <p id="saved-info"></p>
+        <div class="saved-actions">
+          <button id="resume" type="button" data-i18n="resumeButton">
+            Resume download
+          </button>
+          <button id="saved-zip" type="button" class="secondary" data-i18n="savedZipButton">
+            Download zip of saved data
+          </button>
+          <button id="delete-saved" type="button" class="secondary" data-i18n="deleteSavedButton">
+            Delete saved data
+          </button>
+        </div>
+      </section>
       <div id="picker" data-i18n-label="tabsLabel" hidden></div>
 
       <section class="progress-block">
@@ -43,14 +57,13 @@
         <ul>
           <li data-i18n="privacyAccount"></li>
           <li data-i18n="privacyEvents"></li>
-          <li data-i18n="privacyAnswers"></li>
           <li data-i18n="privacyTeam"></li>
           <li data-i18n="privacyMatches"></li>
           <li data-i18n="privacyOpponents"></li>
           <li data-i18n="privacyDecks"></li>
-          <li data-i18n="privacyMeta"></li>
           <li data-i18n="privacyNot"></li>
         </ul>
+        <p data-i18n="privacySaved"></p>
         <p data-i18n="privacyCare"></p>
       </details>
     </main>

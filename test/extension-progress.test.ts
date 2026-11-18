@@ -60,7 +60,7 @@ describe("progress formatting", () => {
         eventName: "January Shop Battle",
         startAt: "2026-01-10T10:00:00",
       }),
-    ).toBe("Fixture Store · January Shop Battle · 2026-01-10");
+    ).toBe("2026-01-10 · January Shop Battle · Fixture Store");
     expect(eventDetailLine({ ...base, startAt: "2026-01-10T10:00:00" })).toBe("2026-01-10");
     expect(eventDetailLine(base)).toBe("");
   });
