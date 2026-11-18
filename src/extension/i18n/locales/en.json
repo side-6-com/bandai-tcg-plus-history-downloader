@@ -6,7 +6,6 @@
   "statusReady": "Ready. Nothing has been downloaded yet.",
   "statusStarting": "Starting…",
   "tabsLabel": "Bandai TCG+ tabs",
-  "pickTab": "Choose the Bandai TCG+ tab with your session.",
   "noTab": "No Bandai TCG+ tab is open. Open it, sign in, then try again.",
   "openSite": "Open Bandai TCG+",
   "notSignedIn": "Not signed in on Bandai TCG+ — sign in, then try again.",
@@ -52,5 +51,7 @@
   "storageUnavailable": "This browser cannot keep a copy of the download, so it cannot be resumed if it stops.",
   "privacySaved": "While you download, a copy is kept in this browser so a stopped download can be resumed. It stays until you use “Delete saved data”.",
   "tokenNote": "Your Bandai session token is never stored: it is read from your Bandai tab for each download and kept only in your computer's memory (RAM) while the download runs.",
-  "updateButton": "Check for new events"
+  "updateButton": "Check for new events",
+  "failuresTitle": "Failed requests",
+  "stepList": "event list"
 }

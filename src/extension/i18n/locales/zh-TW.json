@@ -6,7 +6,6 @@
   "statusReady": "就緒。尚未下載任何資料。",
   "statusStarting": "開始中…",
   "tabsLabel": "Bandai TCG+ 分頁",
-  "pickTab": "請選擇含有你登入狀態的 Bandai TCG+ 分頁。",
   "noTab": "沒有開啟任何 Bandai TCG+ 分頁。請先開啟並登入，再重試。",
   "openSite": "開啟 Bandai TCG+",
   "notSignedIn": "尚未登入 Bandai TCG+ — 請先登入，再重試。",
@@ -52,5 +51,7 @@
   "storageUnavailable": "此瀏覽器無法保留下載的副本，因此中斷後無法繼續。",
   "privacySaved": "下載期間，此瀏覽器會保留一份副本，讓中斷的下載可以繼續。在你按下「刪除已儲存資料」之前都會保留。",
   "tokenNote": "你的 Bandai 登入權杖絕不會被儲存：每次下載時才從你的 Bandai 分頁讀取，且在下載進行期間只保留在你電腦的記憶體（RAM）中。",
-  "updateButton": "檢查新活動"
+  "updateButton": "檢查新活動",
+  "failuresTitle": "失敗的請求",
+  "stepList": "活動清單"
 }

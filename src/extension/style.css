@@ -136,6 +136,19 @@ progress {
   display: none;
 }
 
+.failure-details {
+  margin: 8px 0;
+  font-size: 12px;
+}
+
+.failure-details[hidden] {
+  display: none;
+}
+
+.failure-details li {
+  overflow-wrap: anywhere;
+}
+
 .token-note {
   margin: 8px 0;
   font-size: 12px;

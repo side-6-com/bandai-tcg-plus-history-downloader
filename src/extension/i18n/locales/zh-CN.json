@@ -6,7 +6,6 @@
   "statusReady": "就绪。尚未下载任何数据。",
   "statusStarting": "正在开始…",
   "tabsLabel": "Bandai TCG+ 标签页",
-  "pickTab": "请选择包含你登录状态的 Bandai TCG+ 标签页。",
   "noTab": "没有打开任何 Bandai TCG+ 标签页。请先打开并登录，然后重试。",
   "openSite": "打开 Bandai TCG+",
   "notSignedIn": "尚未登录 Bandai TCG+ — 请先登录，然后重试。",
@@ -52,5 +51,7 @@
   "storageUnavailable": "此浏览器无法保留下载的副本，因此中断后无法继续。",
   "privacySaved": "下载期间，此浏览器会保留一份副本，以便中断的下载可以继续。在你点击“删除已保存数据”之前都会保留。",
   "tokenNote": "你的 Bandai 登录令牌绝不会被保存：每次下载时才从你的 Bandai 标签页读取，且在下载进行期间只保留在你电脑的内存（RAM）中。",
-  "updateButton": "检查新活动"
+  "updateButton": "检查新活动",
+  "failuresTitle": "失败的请求",
+  "stepList": "活动列表"
 }

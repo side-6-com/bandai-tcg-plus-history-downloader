@@ -6,7 +6,6 @@
   "statusReady": "準備完了。まだ何もダウンロードしていません。",
   "statusStarting": "開始しています…",
   "tabsLabel": "Bandai TCG+ のタブ",
-  "pickTab": "ログイン中の Bandai TCG+ のタブを選んでください。",
   "noTab": "Bandai TCG+ のタブが開かれていません。開いてログインしてから、もう一度お試しください。",
   "openSite": "Bandai TCG+ を開く",
   "notSignedIn": "Bandai TCG+ にログインしていません — ログインしてから、もう一度お試しください。",
@@ -52,5 +51,7 @@
   "storageUnavailable": "このブラウザにはダウンロードのコピーを保持できないため、中断した場合は再開できません。",
   "privacySaved": "ダウンロード中は、中断しても再開できるよう、このブラウザにコピーを保持します。「保存済みデータを削除」を押すまで残ります。",
   "tokenNote": "Bandai のセッショントークンは保存されません。ダウンロードのたびに Bandai のタブから読み取り、ダウンロード中のみお使いのパソコンのメモリ（RAM）上に保持します。",
-  "updateButton": "新しいイベントを確認"
+  "updateButton": "新しいイベントを確認",
+  "failuresTitle": "失敗したリクエスト",
+  "stepList": "イベント一覧"
 }

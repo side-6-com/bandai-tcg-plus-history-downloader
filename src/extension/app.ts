@@ -1,5 +1,6 @@
 import {
   BandaiRequestError,
+  DEFAULT_BASE_URL,
   downloadHistory,
   type DownloadProgress,
   type DownloadResult,
@@ -21,7 +22,7 @@ import {
   listStatus,
   progressTitle,
 } from "./progress";
-import { listTokenTabs, readTokenFromTab, selectTokenTab, type TokenTab } from "./token";
+import { findWorkingToken, listTokenTabs, probeToken, readTokenFromTab } from "./token";
 import { buildHistoryZip, ExportBlockedError, zipFileName } from "./zip";
 
 const { locale, t } = initPageI18n();
@@ -42,6 +43,8 @@ const failures = element<HTMLSpanElement>("failures");
 const deckCount = element<HTMLParagraphElement>("deck-count");
 const banner = element<HTMLParagraphElement>("banner");
 const downloadArea = element<HTMLDivElement>("download");
+const failureDetails = element<HTMLDetailsElement>("failure-details");
+const failureList = element<HTMLUListElement>("failure-list");
 const savedSection = element<HTMLElement>("saved");
 const savedInfo = element<HTMLParagraphElement>("saved-info");
 const resumeButton = element<HTMLButtonElement>("resume");
@@ -82,6 +85,8 @@ function resetForNewRun(): void {
   deckCount.textContent = "";
   eta.textContent = "";
   failures.textContent = "";
+  failureDetails.hidden = true;
+  failureList.replaceChildren();
   eventDetail.textContent = "";
   baseIndex = null;
   statusLine.textContent = t("statusStarting");
@@ -95,26 +100,6 @@ function showError(error: unknown): void {
     return;
   }
   statusLine.textContent = error instanceof Error ? error.message : t("unexpectedError");
-}
-
-function pickTab(tabs: readonly TokenTab[]): Promise<TokenTab> {
-  return new Promise((resolve) => {
-    const buttons = tabs.map((tab) => {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "secondary";
-      button.textContent = tab.title;
-      button.addEventListener("click", () => {
-        picker.replaceChildren();
-        picker.hidden = true;
-        resolve(tab);
-      });
-      return button;
-    });
-    picker.replaceChildren(...buttons);
-    picker.hidden = false;
-    statusLine.textContent = t("pickTab");
-  });
 }
 
 /**
@@ -136,17 +121,16 @@ async function acquireToken(): Promise<string | null> {
     return null;
   }
 
-  let chosen = selectTokenTab(tabs);
-  if (!chosen) {
-    chosen = await pickTab(tabs);
-  }
-
-  const token = await readTokenFromTab(chosen.tabId);
-  if (!token) {
-    statusLine.textContent = t("notSignedIn");
-    return null;
-  }
-  return token;
+  // Several Bandai tabs (accounts, containers): try each one and use the first
+  // whose session Bandai accepts, rather than asking which is the right one.
+  const found = await findWorkingToken(tabs, readTokenFromTab, (token) =>
+    probeToken(token, (url, init) => fetch(url, init), DEFAULT_BASE_URL),
+  );
+  if (found.token !== null) return found.token;
+  statusLine.textContent = t(
+    found.reason === "expired" ? "sessionExpired" : "notSignedIn",
+  );
+  return null;
 }
 
 function handleProgress(progress: DownloadProgress): void {
@@ -213,6 +197,28 @@ function offerZip(files: ReadonlyMap<string, string>, token: string | null): boo
   return true;
 }
 
+const MAX_LISTED_FAILURES = 20;
+
+/** Which request failed, without response bodies or anything credential-like. */
+function renderFailures(failureEntries: DownloadResult["manifest"]["failures"]): void {
+  const labels = {
+    lists: t("stepList"),
+    detail: t("stepDetail"),
+    history: t("stepHistory"),
+    deck: t("stepDeck"),
+  } as const;
+  const rows = failureEntries.slice(0, MAX_LISTED_FAILURES).map((failure) => {
+    const item = document.createElement("li");
+    const where = failure.eventID ?? failure.gameTitleID ?? "";
+    item.textContent = [labels[failure.scope], where, failure.message]
+      .filter((part) => part !== "")
+      .join(" · ");
+    return item;
+  });
+  failureList.replaceChildren(...rows);
+  failureDetails.hidden = rows.length === 0;
+}
+
 function finishRun(
   result: DownloadResult,
   files: ReadonlyMap<string, string>,
@@ -236,6 +242,7 @@ function finishRun(
   }
   document.title = result.complete ? t("titleDone") : t("titleIncomplete");
 
+  renderFailures(result.manifest.failures);
   const offered = offerZip(files, token);
   if (!result.complete && offered) {
     banner.hidden = false;

@@ -50,11 +50,66 @@ export async function listTokenTabs(): Promise<TokenTab[]> {
   return candidates;
 }
 
-/** Prefer the active tab, then a sole match; several matches need a choice. */
-export function selectTokenTab(tabs: readonly TokenTab[]): TokenTab | null {
-  const active = tabs.find((tab) => tab.active);
-  if (active) return active;
-  return tabs.length === 1 ? tabs[0] : null;
+/** The active tab first, then the others in the order the browser lists them. */
+export function orderTokenTabs(tabs: readonly TokenTab[]): TokenTab[] {
+  return [...tabs.filter((tab) => tab.active), ...tabs.filter((tab) => !tab.active)];
+}
+
+export type TokenProbe = "ok" | "rejected" | "unknown";
+
+/**
+ * One cheap authenticated request to learn whether a token is still accepted.
+ * Only the HTTP status is looked at; nothing is read from the body or logged.
+ * A network error or a server error says nothing about the token, so it is
+ * "unknown" and the token is used anyway.
+ */
+export async function probeToken(
+  token: string,
+  fetchImpl: (input: string, init: RequestInit) => Promise<Response>,
+  baseUrl: string,
+): Promise<TokenProbe> {
+  try {
+    const response = await fetchImpl(
+      `${baseUrl}/api/user/my/event?game_title_id=15&limit=1&offset=0&past_event_display_flg=1&selected_tab=3`,
+      { headers: { "X-Authentication": token, Accept: "application/json" } },
+    );
+    if (response.status === 401 || response.status === 403) return "rejected";
+    return response.ok ? "ok" : "unknown";
+  } catch {
+    return "unknown";
+  }
+}
+
+export type TokenSearch =
+  | { token: string }
+  | { token: null; reason: "not-signed-in" | "expired" };
+
+/**
+ * Tries each tab in order and returns the first token Bandai accepts. A tab
+ * with no token, or whose token is rejected, is skipped. When none works, the
+ * reason says whether a rejected token was seen (expired) or none was found.
+ */
+export async function findWorkingToken(
+  tabs: readonly TokenTab[],
+  readToken: (tabId: number) => Promise<string | null>,
+  probe: (token: string) => Promise<TokenProbe>,
+): Promise<TokenSearch> {
+  let sawRejected = false;
+  for (const tab of orderTokenTabs(tabs)) {
+    let token: string | null;
+    try {
+      token = await readToken(tab.tabId);
+    } catch {
+      continue; // tab closed, navigated away, or not scriptable
+    }
+    if (!token) continue;
+    if ((await probe(token)) === "rejected") {
+      sawRejected = true;
+      continue;
+    }
+    return { token };
+  }
+  return { token: null, reason: sawRejected ? "expired" : "not-signed-in" };
 }
 
 /**

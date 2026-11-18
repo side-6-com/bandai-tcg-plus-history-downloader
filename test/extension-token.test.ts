@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { normalizeToken, selectTokenTab, type TokenTab } from "../src/extension/token";
+import {
+  findWorkingToken,
+  normalizeToken,
+  orderTokenTabs,
+  probeToken,
+  type TokenTab,
+} from "../src/extension/token";
 
 describe("normalizeToken", () => {
   it("accepts a plain token", () => {
@@ -47,26 +53,92 @@ describe("normalizeToken", () => {
   });
 });
 
-describe("selectTokenTab", () => {
-  const tab = (tabId: number, active = false): TokenTab => ({
-    tabId,
-    title: `tab ${tabId}`,
-    active,
+describe("trying tabs in order", () => {
+  const tab = (tabId: number, active = false): TokenTab => ({ tabId, title: `t${tabId}`, active });
+
+  it("puts the active tab first and keeps the rest in order", () => {
+    expect(orderTokenTabs([tab(1), tab(2, true), tab(3)]).map((x) => x.tabId)).toEqual([2, 1, 3]);
+    expect(orderTokenTabs([]).map((x) => x.tabId)).toEqual([]);
   });
 
-  it("prefers the active tab", () => {
-    expect(selectTokenTab([tab(1), tab(2, true)])?.tabId).toBe(2);
+  it("skips tabs with no token or a rejected token and uses the first that works", async () => {
+    const tokens: Record<number, string | null> = { 1: null, 2: "rejected-token", 3: "good-token" };
+    const asked: number[] = [];
+    const found = await findWorkingToken(
+      [tab(1), tab(2), tab(3)],
+      async (id) => {
+        asked.push(id);
+        return tokens[id];
+      },
+      async (token) => (token === "good-token" ? "ok" : "rejected"),
+    );
+    expect(found).toEqual({ token: "good-token" });
+    expect(asked).toEqual([1, 2, 3]);
   });
 
-  it("uses a sole match", () => {
-    expect(selectTokenTab([tab(1)])?.tabId).toBe(1);
+  it("stops at the first accepted token", async () => {
+    const asked: number[] = [];
+    const found = await findWorkingToken(
+      [tab(1), tab(2)],
+      async (id) => {
+        asked.push(id);
+        return `token-${id}`;
+      },
+      async () => "ok",
+    );
+    expect(found).toEqual({ token: "token-1" });
+    expect(asked).toEqual([1]);
   });
 
-  it("needs an explicit choice for several inactive matches", () => {
-    expect(selectTokenTab([tab(1), tab(2)])).toBeNull();
+  it("uses a token whose check was inconclusive", async () => {
+    const found = await findWorkingToken([tab(1)], async () => "t", async () => "unknown");
+    expect(found).toEqual({ token: "t" });
   });
 
-  it("returns null with no candidates", () => {
-    expect(selectTokenTab([])).toBeNull();
+  it("reports why nothing worked", async () => {
+    expect(await findWorkingToken([tab(1)], async () => null, async () => "ok")).toEqual({
+      token: null,
+      reason: "not-signed-in",
+    });
+    expect(await findWorkingToken([tab(1)], async () => "t", async () => "rejected")).toEqual({
+      token: null,
+      reason: "expired",
+    });
+    // A tab that cannot be scripted counts as having no token.
+    expect(
+      await findWorkingToken(
+        [tab(1)],
+        async () => {
+          throw new Error("no such tab");
+        },
+        async () => "ok",
+      ),
+    ).toEqual({ token: null, reason: "not-signed-in" });
+  });
+});
+
+describe("probeToken", () => {
+  const base = "https://api.example.test";
+  it("maps statuses and sends only the auth header", async () => {
+    const seen: Array<{ url: string; headers: Record<string, string> }> = [];
+    const make = (status: number) => async (url: string, init: RequestInit) => {
+      seen.push({ url, headers: init.headers as Record<string, string> });
+      return new Response("{}", { status });
+    };
+    expect(await probeToken("tok", make(200), base)).toBe("ok");
+    expect(await probeToken("tok", make(401), base)).toBe("rejected");
+    expect(await probeToken("tok", make(403), base)).toBe("rejected");
+    expect(await probeToken("tok", make(500), base)).toBe("unknown");
+    expect(
+      await probeToken(
+        "tok",
+        async () => {
+          throw new Error("offline");
+        },
+        base,
+      ),
+    ).toBe("unknown");
+    expect(seen[0].url).toContain("/api/user/my/event?");
+    expect(seen[0].headers["X-Authentication"]).toBe("tok");
   });
 });

@@ -6,7 +6,6 @@
   "statusReady": "Listo. Todavía no se ha descargado nada.",
   "statusStarting": "Iniciando…",
   "tabsLabel": "Pestañas de Bandai TCG+",
-  "pickTab": "Elige la pestaña de Bandai TCG+ con tu sesión.",
   "noTab": "No hay ninguna pestaña de Bandai TCG+ abierta. Ábrela, inicia sesión y vuelve a intentarlo.",
   "openSite": "Abrir Bandai TCG+",
   "notSignedIn": "No has iniciado sesión en Bandai TCG+: inicia sesión y vuelve a intentarlo.",
@@ -52,5 +51,7 @@
   "storageUnavailable": "Este navegador no puede guardar una copia de la descarga, así que no podrá reanudarse si se interrumpe.",
   "privacySaved": "Mientras descargas, se guarda una copia en este navegador para poder reanudar una descarga interrumpida. Se conserva hasta que uses «Eliminar datos guardados».",
   "tokenNote": "Tu token de sesión de Bandai nunca se guarda: se lee de tu pestaña de Bandai en cada descarga y solo se mantiene en la memoria (RAM) de tu ordenador mientras la descarga está en curso.",
-  "updateButton": "Buscar eventos nuevos"
+  "updateButton": "Buscar eventos nuevos",
+  "failuresTitle": "Solicitudes fallidas",
+  "stepList": "lista de eventos"
 }
