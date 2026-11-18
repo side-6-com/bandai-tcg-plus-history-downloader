@@ -174,6 +174,9 @@ export async function downloadHistory(
   const failures: FetchFailure[] = [];
   const listPages: ManifestListPage[] = [];
   const events = new Map<string, ManifestEvent>();
+  // Display-only labels from the list response. They stay out of the manifest
+  // (whose shape is a cross-repo contract); the raw list pages hold them.
+  const labels = new Map<string, { eventName?: string; organizerName?: string }>();
   let fatalError: Error | undefined;
 
   const recordFailure = (failure: FetchFailure) => {
@@ -394,6 +397,16 @@ export async function downloadHistory(
             existing.listGameTitleIDs.sort();
           }
         } else {
+          labels.set(id, {
+            ...(typeof record?.event_series_title === "string" &&
+            record.event_series_title !== ""
+              ? { eventName: record.event_series_title }
+              : {}),
+            ...(typeof record?.organizer_name === "string" &&
+            record.organizer_name !== ""
+              ? { organizerName: record.organizer_name }
+              : {}),
+          });
           events.set(id, {
             eventID: id,
             ...(typeof record?.start_datetime === "string" &&
@@ -446,6 +459,7 @@ export async function downloadHistory(
         total: eventsToFetch.length,
         eventID: event.eventID,
         ...(event.startAt ? { startAt: event.startAt } : {}),
+        ...labels.get(event.eventID),
         step: "detail",
       });
       try {
@@ -479,6 +493,7 @@ export async function downloadHistory(
         total: eventsToFetch.length,
         eventID: event.eventID,
         ...(event.startAt ? { startAt: event.startAt } : {}),
+        ...labels.get(event.eventID),
         step: "history",
       });
       try {
@@ -514,6 +529,7 @@ export async function downloadHistory(
         total: eventsToFetch.length,
         eventID: event.eventID,
         ...(event.startAt ? { startAt: event.startAt } : {}),
+        ...labels.get(event.eventID),
         step: "deck",
       });
       try {

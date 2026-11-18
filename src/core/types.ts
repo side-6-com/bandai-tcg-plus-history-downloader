@@ -135,6 +135,10 @@ export type DownloadProgress =
       total: number;
       eventID: string;
       startAt?: string;
+      /** From the event list: the event series title. */
+      eventName?: string;
+      /** From the event list: the organizer (store) name. */
+      organizerName?: string;
       step: "detail" | "history" | "deck";
     }
   | { phase: "done"; complete: boolean; failures: number };

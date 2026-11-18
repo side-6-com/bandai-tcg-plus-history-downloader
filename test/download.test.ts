@@ -577,6 +577,10 @@ describe("userAgent and structured progress", () => {
 
     expect(events.some((e) => e.phase === "lists")).toBe(true);
     const steps = events.filter((e) => e.phase === "events");
+    // Store and event name come from the list response and ride along.
+    const first = steps.find((e) => e.eventID === "1001");
+    expect(first?.organizerName).toBe("Fixture Store");
+    expect(first?.eventName).toBe("January Shop Battle");
     const indexes = steps.map((e) => e.index);
     expect(indexes[0]).toBe(1);
     expect(indexes.at(-1)).toBe(steps[0].total);
