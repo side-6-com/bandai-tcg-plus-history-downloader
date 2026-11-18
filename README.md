@@ -20,3 +20,47 @@ never make a live Bandai request.
 
 The download is personal data and includes opponents' names and membership
 numbers. Do not commit it or share it.
+
+## Chrome / Firefox extension
+
+The Manifest V3 extension runs the same core in an extension tab and gives you a
+zip with the CLI layout (`manifest.json` + `generations/<gen>/raw/**`, including
+`raw/event-decks/**`).
+
+```sh
+pnpm install
+pnpm build:extension   # dist/{chrome,firefox}/ and web-artifacts/*.zip
+pnpm lint:extension    # web-ext lint -s dist/firefox
+```
+
+- **Chrome:** open `chrome://extensions`, enable Developer mode, choose
+  **Load unpacked**, and select `dist/chrome/`.
+- **Firefox:** open `about:debugging#/runtime/this-firefox`, choose **Load
+  Temporary Add-on…**, and select `dist/firefox/manifest.json`. The generated
+  zip is unsigned; installing it permanently needs a signed build (or Firefox
+  Developer Edition/Nightly with signature checks disabled).
+
+Click the toolbar button and then **Download my history**. The popup requests
+access to exactly two origins:
+
+- `https://www.bandai-tcg-plus.com/*` — to read the signed-in app's
+  `localStorage.userToken` from a Bandai tab.
+- `https://api.bandai-tcg-plus.com/*` — to download the history.
+
+The request is raised from the click itself (Firefox drops the user gesture
+after an await), and only after it is granted does the popup open `app.html` in
+a new tab. That tab keeps running if the popup closes. The extension declares
+only the `scripting` permission and no background script: it does not request
+`tabs`, `downloads`, `storage`, `<all_urls>`, and does not run in private
+windows.
+
+The token is read with `scripting.executeScript` in the tab's isolated world
+(never the main world) and is held in a local variable for one run. It is not
+stored, logged, or written to the zip. Every exported file is checked for the
+token first; if it ever appeared, the export is blocked. The extension page's
+own `fetch` talks to the API directly with no custom `User-Agent`.
+
+The resulting zip is personal data: it includes opponents' names and membership
+numbers. Nothing is uploaded anywhere. Firefox gives every install its own
+`moz-extension://<uuid>` origin; that per-install origin is a small fingerprint,
+though this extension exposes no web-accessible resources to pages.
