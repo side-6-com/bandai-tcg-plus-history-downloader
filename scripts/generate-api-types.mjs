@@ -19,7 +19,7 @@ import { parse as parseYaml } from "yaml";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const appDir = resolve(here, "..");
-const defaultInput = resolve(appDir, "../../../bandai-tcg-go/client/api.yaml");
+const defaultInput = resolve(appDir, "../bandai-tcg-go/client/api.yaml");
 const generatedDir = resolve(appDir, "src/generated");
 const outputTypes = resolve(generatedDir, "bandai-api.d.ts");
 const outputSpec = resolve(generatedDir, "bandai-api.openapi.json");

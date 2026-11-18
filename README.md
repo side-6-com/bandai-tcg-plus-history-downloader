@@ -1,25 +1,21 @@
-# @side6/bandai-tcg-api-importer
+# bandai-tcg-api-downloader
 
-Downloads the signed-in user's Bandai TCG+ my-events, event details and match
-histories into a local, versioned directory. Each run writes a unique
-`generations/<generation>/` tree and republishes `manifest.json` atomically, so
-an interrupted download never mixes raw files across runs. The
-browser-compatible core takes injected `fetch` and storage; the Node CLI is a
-thin filesystem adapter.
+Downloads the signed-in player's Bandai TCG+ my-events, event details, match
+histories and registered decklists into a local, versioned directory. The
+browser-compatible core takes an injected `fetch` and a storage interface; the
+Node CLI and the Chrome/Firefox extension are thin adapters.
+
+- [docs/cli.md](docs/cli.md) — Node CLI, flags and generated API types
+- [docs/output-format.md](docs/output-format.md) — output layout and `manifest.json` schema (read by side-6's Go report)
 
 ```sh
-cd apps/bandai-tcg-api-importer
 BANDAI_TCG_X_AUTHENTICATION='<token>' pnpm download --out /tmp/bandai-history
+pnpm tsc && pnpm lint && pnpm test
 ```
 
-Contract, flags, output layout and report semantics:
-[docs/bandai-history.md](../../docs/bandai-history.md).
+The generated client types come from the sibling `../bandai-tcg-go` checkout
+(`pnpm generate-types`). Tests use local fixtures and injected responses; they
+never make a live Bandai request.
 
-Generated client types:
-
-```sh
-pnpm generate-types
-```
-
-Tests use local anonymized fixtures and mocked responses only; they never make a
-live Bandai API request.
+The download is personal data and includes opponents' names and membership
+numbers. Do not commit it or share it.
