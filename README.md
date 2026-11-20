@@ -33,6 +33,11 @@ pnpm build:extension   # dist/{chrome,firefox}/ and web-artifacts/*.zip
 pnpm lint:extension    # web-ext lint -s dist/firefox
 ```
 
+The build also stamps `extension/build-info.json` (git version, short sha,
+commit date — `gitVersion` gains `+dirty` when the working tree has modified
+tracked files) and keeps an unversioned `web-artifacts/bandai-tcg-history-<browser>.zip`
+symlink pointing at the latest per-version zip.
+
 The built output stays reviewable: `dist/<browser>/` holds one readable `.js`
 file per TypeScript source module (comments preserved, under `extension/` and
 `core/`, mirroring `src/`), plus the two third-party libraries bundled on their

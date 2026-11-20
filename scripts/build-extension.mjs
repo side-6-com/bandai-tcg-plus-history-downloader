@@ -10,7 +10,7 @@
 // this script and the tests share one implementation.
 
 import { existsSync, readFileSync, statSync } from "node:fs";
-import { cp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import { execFile } from "node:child_process";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -36,14 +36,22 @@ const thirdParty = new Set(["openapi-fetch", "fflate"]);
 
 const runFile = promisify(execFile);
 
-/** HEAD commit provenance for the pages' version line; empty outside git. */
+/**
+ * HEAD commit provenance for the pages' version line, empty outside git.
+ * `gitVersion` is `git describe --tags --always --dirty=+dirty`: the tag when
+ * HEAD is tagged, otherwise the short sha, with "+dirty" appended when the
+ * working tree has modified tracked files. Untracked files are not dirty.
+ */
 async function buildProvenance() {
+  const git = (args) =>
+    runFile("git", args, { cwd: root }).then(({ stdout }) => stdout.trim());
   try {
-    const { stdout: sha } = await runFile("git", ["rev-parse", "--short", "HEAD"], { cwd: root });
-    const { stdout: date } = await runFile("git", ["show", "-s", "--format=%cs", "HEAD"], {
-      cwd: root,
-    });
-    return { sha: sha.trim(), date: date.trim() };
+    const [gitVersion, sha, date] = await Promise.all([
+      git(["describe", "--tags", "--always", "--dirty=+dirty"]),
+      git(["rev-parse", "--short", "HEAD"]),
+      git(["show", "-s", "--format=%cs", "HEAD"]),
+    ]);
+    return { gitVersion, sha, date };
   } catch {
     return {};
   }
@@ -256,7 +264,13 @@ async function buildBrowser(browser, version, buildManifest) {
 
   const zipName = `bandai-tcg-history-${browser}-${version}.zip`;
   const bytes = await zipDirectory(outDir, join(artifactsDir, zipName));
-  return { outDir, zipName, bytes, files: (await walk(outDir)).length };
+
+  // Unversioned "latest" link, replaced on every build.
+  const latest = `bandai-tcg-history-${browser}.zip`;
+  await rm(join(artifactsDir, latest), { force: true });
+  await symlink(zipName, join(artifactsDir, latest));
+
+  return { outDir, zipName, latest, bytes, files: (await walk(outDir)).length };
 }
 
 async function main() {
@@ -267,7 +281,7 @@ async function main() {
   for (const browser of ["chrome", "firefox"]) {
     const result = await buildBrowser(browser, pkg.version, buildManifest);
     console.log(
-      `${browser}: ${result.outDir} (${result.files} files) → web-artifacts/${result.zipName} (${result.bytes} bytes)`,
+      `${browser}: ${result.outDir} (${result.files} files) → web-artifacts/${result.zipName} → web-artifacts/${result.latest} (${result.bytes} bytes)`,
     );
   }
 }
