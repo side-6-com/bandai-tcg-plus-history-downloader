@@ -76,6 +76,17 @@ numbers. Nothing is uploaded anywhere. Firefox gives every install its own
 `moz-extension://<uuid>` origin; that per-install origin is a small fingerprint,
 though this extension exposes no web-accessible resources to pages.
 
+Saved downloads are kept in the extension's IndexedDB so a stopped run can be
+resumed. They are deleted by **Delete saved data**, on uninstall, or
+automatically once 30 days pass without a download write (checked when
+`app.html` opens). Store review text, including why `scripting` is needed, is
+in [docs/store-justification.md](docs/store-justification.md).
+
+Committed fixtures and the generated API spec are synthetic: the generator
+strips the source spec's captured examples, and
+`test/fixtures-no-real-data.test.ts` fails on real-looking membership numbers,
+contact details or example data.
+
 ## Languages
 
 The popup, the download page and the extension's name use the browser's language:

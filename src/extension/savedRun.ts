@@ -3,17 +3,28 @@ import { ExportBlockedError } from "./zip";
 
 const DB_NAME = "bandai-tcg-history";
 const STORE = "files";
+/** Reserved key holding the time of the last write; never part of a run's files. */
+const STAMP_KEY = "\u0000saved-at";
+
+/** Saved downloads are deleted once they have gone this long without a write. */
+export const SAVED_RUN_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 
 /**
  * Where the download keeps its files while it runs, so a stopped download can
  * be resumed. Holds Bandai's responses as received (personal data) and never
  * the session token. Lives in the extension's own IndexedDB: no extra
- * permission, invisible to web pages, removed with the extension or by clear().
+ * permission, invisible to web pages, removed with the extension, by clear(), or by the retention purge.
  */
 export interface SavedRunStore {
   loadAll(): Promise<Map<string, string>>;
   put(path: string, contents: string): Promise<void>;
   clear(): Promise<void>;
+  /**
+   * Retention: deletes everything when the last write is older than `maxAgeMs`.
+   * Data with no timestamp (saved by an older version) is stamped now and kept
+   * for one more period. Returns true when data was deleted.
+   */
+  purgeExpired(maxAgeMs: number, now?: number): Promise<boolean>;
 }
 
 function request<T>(req: IDBRequest<T>): Promise<T> {
@@ -57,6 +68,7 @@ export async function createIndexedDBStore(
       const files = new Map<string, string>();
       keys.forEach((key, index) => {
         const value = values[index];
+        if (key === STAMP_KEY) return;
         if (typeof key === "string" && typeof value === "string") {
           files.set(key, value);
         }
@@ -65,13 +77,34 @@ export async function createIndexedDBStore(
     },
     async put(path, contents) {
       const tx = db.transaction(STORE, "readwrite");
-      tx.objectStore(STORE).put(contents, path);
+      const objects = tx.objectStore(STORE);
+      objects.put(contents, path);
+      objects.put(Date.now(), STAMP_KEY);
       await transactionDone(tx);
     },
     async clear() {
       const tx = db.transaction(STORE, "readwrite");
       tx.objectStore(STORE).clear();
       await transactionDone(tx);
+    },
+    async purgeExpired(maxAgeMs, now = Date.now()) {
+      const tx = db.transaction(STORE, "readwrite");
+      const objects = tx.objectStore(STORE);
+      const [stamp, count] = await Promise.all([
+        request(objects.get(STAMP_KEY)),
+        request(objects.count()),
+      ]);
+      let purged = false;
+      if (typeof stamp === "number") {
+        if (now - stamp > maxAgeMs) {
+          objects.clear();
+          purged = true;
+        }
+      } else if (count > 0) {
+        objects.put(now, STAMP_KEY);
+      }
+      await transactionDone(tx);
+      return purged;
     },
   };
 }

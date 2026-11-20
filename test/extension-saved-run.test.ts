@@ -55,6 +55,44 @@ describe("saved run in IndexedDB", () => {
     expect((await store.loadAll()).size).toBe(0);
   });
 
+  it("purges saved data after the retention period and keeps it before", async () => {
+    const store = await createIndexedDBStore(new IDBFactory());
+    const day = 24 * 60 * 60 * 1000;
+    await store.put("manifest.json", "x");
+    const written = Date.now();
+    expect(await store.purgeExpired(30 * day, written + 29 * day)).toBe(false);
+    expect((await store.loadAll()).size).toBe(1);
+    expect(await store.purgeExpired(30 * day, written + 31 * day)).toBe(true);
+    expect((await store.loadAll()).size).toBe(0);
+  });
+
+  it("never lists the retention stamp as a file, and a new write renews it", async () => {
+    const store = await createIndexedDBStore(new IDBFactory());
+    await store.put("a.json", "one");
+    expect([...(await store.loadAll()).keys()]).toEqual(["a.json"]);
+    const day = 24 * 60 * 60 * 1000;
+    await store.put("b.json", "two");
+    expect(await store.purgeExpired(30 * day, Date.now() + 29 * day)).toBe(false);
+  });
+
+  it("stamps unstamped data instead of deleting it, and ignores an empty store", async () => {
+    const factory = new IDBFactory();
+    const raw = await new Promise<IDBDatabase>((resolve) => {
+      const open = factory.open("bandai-tcg-history", 1);
+      open.onupgradeneeded = () => open.result.createObjectStore("files");
+      open.onsuccess = () => resolve(open.result);
+    });
+    const tx = raw.transaction("files", "readwrite");
+    tx.objectStore("files").put("legacy", "manifest.json");
+    await new Promise((r) => (tx.oncomplete = r));
+    raw.close();
+    const store = await createIndexedDBStore(factory);
+    const day = 24 * 60 * 60 * 1000;
+    expect(await store.purgeExpired(30 * day, Date.now() + 100 * day)).toBe(false);
+    expect((await store.loadAll()).size).toBe(1);
+    expect(await (await createIndexedDBStore(new IDBFactory())).purgeExpired(1)).toBe(false);
+  });
+
   it("lets an interrupted download resume from what the browser kept", async () => {
     const factory = new IDBFactory();
     const store = await createIndexedDBStore(factory);

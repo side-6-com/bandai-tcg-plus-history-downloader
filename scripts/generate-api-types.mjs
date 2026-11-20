@@ -88,6 +88,20 @@ function resolvePointer(document, ref) {
   return value;
 }
 
+// The source spec's examples are captured production responses: real player
+// names, membership numbers, organizer phone numbers and addresses. They are
+// documentation only, so they are dropped rather than published.
+function stripExamples(node) {
+  if (Array.isArray(node)) return node.map(stripExamples);
+  if (!node || typeof node !== "object") return node;
+  const out = {};
+  for (const [key, value] of Object.entries(node)) {
+    if (key === "example" || key === "examples") continue;
+    out[key] = stripExamples(value);
+  }
+  return out;
+}
+
 function filterSpec(document) {
   const paths = {};
   for (const path of KEEP_PATHS) {
@@ -139,7 +153,7 @@ async function main() {
   }
 
   const document = parseYaml(source);
-  const filtered = filterSpec(document);
+  const filtered = stripExamples(filterSpec(document));
   const filteredJSON = `${JSON.stringify(filtered, null, 2)}\n`;
   const ast = await openapiTS(filtered);
   const types = [

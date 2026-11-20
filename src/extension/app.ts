@@ -14,6 +14,7 @@ import { summaryLines } from "./summaryView";
 import {
   createIndexedDBStore,
   createPersistentStorage,
+  SAVED_RUN_RETENTION_MS,
   summarizeSavedRun,
   type SavedRunStore,
   type SavedRunSummary,
@@ -379,6 +380,11 @@ void (async () => {
   t = page.t;
   try {
     store = await createIndexedDBStore();
+    // Retention: saved personal data does not outlive the retention period.
+    if (await store.purgeExpired(SAVED_RUN_RETENTION_MS)) {
+      banner.hidden = false;
+      banner.textContent = t("savedExpired");
+    }
   } catch {
     // No local storage: the download still works, it just cannot be resumed.
     store = null;
