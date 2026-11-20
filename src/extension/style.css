@@ -176,6 +176,16 @@ progress {
   color: var(--muted);
 }
 
+hr {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 14px 0 0;
+}
+
+#version {
+  margin: 8px 0 0;
+}
+
 .saved {
   margin: 12px 0;
   padding: 10px 12px;

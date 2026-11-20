@@ -11,8 +11,10 @@
 
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { cp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { execFile } from "node:child_process";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 
 import { build } from "esbuild";
 import { zipSync } from "fflate";
@@ -31,6 +33,21 @@ const entries = [join(sourceDir, "popup.ts"), join(sourceDir, "app.ts")];
 
 /** npm packages the browser build vendors under vendor/. */
 const thirdParty = new Set(["openapi-fetch", "fflate"]);
+
+const runFile = promisify(execFile);
+
+/** HEAD commit provenance for the pages' version line; empty outside git. */
+async function buildProvenance() {
+  try {
+    const { stdout: sha } = await runFile("git", ["rev-parse", "--short", "HEAD"], { cwd: root });
+    const { stdout: date } = await runFile("git", ["show", "-s", "--format=%cs", "HEAD"], {
+      cwd: root,
+    });
+    return { sha: sha.trim(), date: date.trim() };
+  } catch {
+    return {};
+  }
+}
 
 // --- first-party module discovery -----------------------------------------
 // Walks the value imports of the entry modules so exactly the reachable source
@@ -216,6 +233,13 @@ async function buildBrowser(browser, version, buildManifest) {
 
   emitModules(collectModules(entries), outDir);
   await rewriteAndCheckImports(outDir);
+
+  // Build provenance for the pages' version line, fetched at runtime like the
+  // locale catalogs.
+  await writeFile(
+    join(outDir, "extension", "build-info.json"),
+    `${JSON.stringify(await buildProvenance(), null, 2)}\n`,
+  );
 
   for (const name of staticFiles) {
     await cp(join(sourceDir, name), join(outDir, name));

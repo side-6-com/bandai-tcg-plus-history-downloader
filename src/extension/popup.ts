@@ -1,5 +1,6 @@
 import { extensionApi } from "./api";
 import { BANDAI_HOST_PERMISSIONS } from "./hosts";
+import { renderBuildInfo } from "./buildInfo";
 import type { Translate } from "./i18n";
 import { initPageI18n } from "./i18n/page";
 
@@ -18,8 +19,8 @@ const startButton = element<HTMLButtonElement>("start");
 const message = element<HTMLParagraphElement>("message");
 const versionLine = element<HTMLParagraphElement>("version");
 
-// The manifest is the version the browser itself shows; language-neutral.
-versionLine.textContent = `v${extensionApi().runtime.getManifest().version}`;
+// Version, git sha and build date; written by renderBuildInfo at startup.
+void renderBuildInfo(versionLine);
 
 void (async () => {
   t = (await initPageI18n()).t;

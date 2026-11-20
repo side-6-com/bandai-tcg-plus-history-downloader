@@ -5,7 +5,7 @@ import {
   type DownloadProgress,
   type DownloadResult,
 } from "../core";
-import { extensionApi } from "./api";
+import { renderBuildInfo } from "./buildInfo";
 import { BANDAI_SITE_URL } from "./hosts";
 import type { Locale, Translate } from "./i18n";
 import { initPageI18n } from "./i18n/page";
@@ -62,8 +62,8 @@ const savedZipButton = element<HTMLButtonElement>("saved-zip");
 const deleteSavedButton = element<HTMLButtonElement>("delete-saved");
 const versionLine = element<HTMLParagraphElement>("version");
 
-// The manifest is the version the browser itself shows; language-neutral.
-versionLine.textContent = `v${extensionApi().runtime.getManifest().version}`;
+// Version, git sha and build date; written by renderBuildInfo at startup.
+void renderBuildInfo(versionLine);
 
 let blobURL: string | null = null;
 let running = false;
