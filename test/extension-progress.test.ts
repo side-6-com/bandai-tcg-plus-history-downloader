@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -13,7 +15,15 @@ import {
 } from "../src/extension/progress";
 import { createTranslator } from "../src/extension/i18n";
 
-const t = createTranslator("en");
+// The catalogs live in JSON; tests read them directly, like the pages do.
+const t = createTranslator(
+  JSON.parse(
+    readFileSync(
+      join(import.meta.dirname, "../src/extension/i18n/locales/en.json"),
+      "utf8",
+    ),
+  ),
+);
 
 describe("progress formatting", () => {
   it("labels steps", () => {

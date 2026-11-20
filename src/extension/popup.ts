@@ -1,8 +1,12 @@
 import { extensionApi } from "./api";
 import { BANDAI_HOST_PERMISSIONS } from "./hosts";
-import { initPageI18n } from "./i18n";
+import type { Translate } from "./i18n";
+import { initPageI18n } from "./i18n/page";
 
-const { t } = initPageI18n();
+// Catalogs load asynchronously from the packaged JSON files; until then `t`
+// returns the key itself. The handler reads `t` at click time, long after the
+// catalogs are in.
+let t: Translate = (key) => key;
 
 function element<T extends HTMLElement>(id: string): T {
   const found = document.getElementById(id);
@@ -12,6 +16,14 @@ function element<T extends HTMLElement>(id: string): T {
 
 const startButton = element<HTMLButtonElement>("start");
 const message = element<HTMLParagraphElement>("message");
+const versionLine = element<HTMLParagraphElement>("version");
+
+// The manifest is the version the browser itself shows; language-neutral.
+versionLine.textContent = `v${extensionApi().runtime.getManifest().version}`;
+
+void (async () => {
+  t = (await initPageI18n()).t;
+})();
 
 startButton.addEventListener("click", () => {
   const api = extensionApi();

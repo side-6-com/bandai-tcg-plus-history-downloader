@@ -5,8 +5,10 @@ import {
   type DownloadProgress,
   type DownloadResult,
 } from "../core";
+import { extensionApi } from "./api";
 import { BANDAI_SITE_URL } from "./hosts";
-import { initPageI18n } from "./i18n";
+import type { Locale, Translate } from "./i18n";
+import { initPageI18n } from "./i18n/page";
 import { summarizeHistory } from "./summary";
 import { summaryLines } from "./summaryView";
 import {
@@ -27,7 +29,11 @@ import {
 import { findWorkingToken, listTokenTabs, probeToken, readTokenFromTab } from "./token";
 import { buildHistoryZip, ExportBlockedError, zipFileName } from "./zip";
 
-const { locale, t } = initPageI18n();
+// Catalogs load asynchronously from the packaged JSON files; until then `t`
+// returns the key itself. The gap is a couple of same-origin fetches, long
+// before any button click matters.
+let locale: Locale = "en";
+let t: Translate = (key) => key;
 
 function element<T extends HTMLElement>(id: string): T {
   const found = document.getElementById(id);
@@ -54,6 +60,10 @@ const savedInfo = element<HTMLParagraphElement>("saved-info");
 const resumeButton = element<HTMLButtonElement>("resume");
 const savedZipButton = element<HTMLButtonElement>("saved-zip");
 const deleteSavedButton = element<HTMLButtonElement>("delete-saved");
+const versionLine = element<HTMLParagraphElement>("version");
+
+// The manifest is the version the browser itself shows; language-neutral.
+versionLine.textContent = `v${extensionApi().runtime.getManifest().version}`;
 
 let blobURL: string | null = null;
 let running = false;
@@ -364,6 +374,9 @@ deleteSavedButton.addEventListener("click", () => {
 });
 
 void (async () => {
+  const page = await initPageI18n();
+  locale = page.locale;
+  t = page.t;
   try {
     store = await createIndexedDBStore();
   } catch {

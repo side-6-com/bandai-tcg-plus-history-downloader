@@ -33,6 +33,12 @@ pnpm build:extension   # dist/{chrome,firefox}/ and web-artifacts/*.zip
 pnpm lint:extension    # web-ext lint -s dist/firefox
 ```
 
+The built output stays reviewable: `dist/<browser>/` holds one readable `.js`
+file per TypeScript source module (comments preserved, under `extension/` and
+`core/`, mirroring `src/`), plus the two third-party libraries bundled on their
+own under `vendor/`. The UI strings are not compiled into the JS — they ship as
+JSON and are fetched at runtime.
+
 - **Chrome:** open `chrome://extensions`, enable Developer mode, choose
   **Load unpacked**, and select `dist/chrome/`.
 - **Firefox:** open `about:debugging#/runtime/this-firefox`, choose **Load
@@ -74,11 +80,12 @@ first drafts and need review by native speakers before a store release.
 
 - UI strings: `src/extension/i18n/locales/<locale>.json`, flat `key: text` with
   `{name}` placeholders. English is the reference; a test fails if another locale
-  has different keys or placeholders.
+  has different keys or placeholders. The built extension fetches these files at
+  runtime (`src/extension/i18n/page.ts`); they are never bundled into the JS.
 - Extension name, description and toolbar title (read by the browser, not our code):
   `src/extension/_locales/<locale>/messages.json`.
 - To add a language: add both files, then register the locale in
-  `src/extension/i18n/index.ts` (`LOCALES`, `CATALOGS`, `resolveLocale`).
+  `src/extension/i18n/index.ts` (`LOCALES`, `resolveLocale`).
 
 ## Behaviour notes
 

@@ -1,24 +1,161 @@
 #!/usr/bin/env node
 // Builds the unpacked Chrome and Firefox extensions and their zip artifacts.
 //
-// The core, popup and app are bundled with esbuild; the per-browser manifest is
-// produced by the unit-tested builder in src/extension/manifest.ts. The builder
-// is bundled on the fly so this script and the tests share one implementation.
+// Every first-party TypeScript module is emitted by tsc as its own readable
+// .js file (one dist file per source file, comments kept); the build then
+// rewrites import specifiers to the exact dist file names and redirects the
+// two third-party libraries to their esbuild bundles under vendor/. The
+// per-browser manifest is produced by
+// the unit-tested builder in src/extension/manifest.ts, bundled on the fly so
+// this script and the tests share one implementation.
 
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { cp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { build } from "esbuild";
 import { zipSync } from "fflate";
+import ts from "typescript";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..");
+const srcDir = resolve(root, "src");
 const sourceDir = resolve(root, "src/extension");
 const distDir = resolve(root, "dist");
 const artifactsDir = resolve(root, "web-artifacts");
 const staticFiles = ["popup.html", "app.html", "style.css"];
 const staticDirs = ["icons", "_locales"];
+const localeDir = join(sourceDir, "i18n", "locales");
+const entries = [join(sourceDir, "popup.ts"), join(sourceDir, "app.ts")];
+
+/** npm packages the browser build vendors under vendor/. */
+const thirdParty = new Set(["openapi-fetch", "fflate"]);
+
+// --- first-party module discovery -----------------------------------------
+// Walks the value imports of the entry modules so exactly the reachable source
+// files are emitted — without build-only files (manifest.ts), test-only files
+// (memoryStorage.ts) or generated declarations. Type-only imports are erased
+// by tsc and skipped.
+
+const importFromRe = /(import|export)(\s+type\b)?[^;]*?\bfrom\s*(["'])([^"']+)\3/g;
+const sideEffectRe = /(^|[;\n])\s*import\s*(["'])([^"']+)\2/g;
+
+/** Candidates for a "./name" specifier, mirroring TypeScript resolution. */
+function firstModuleFile(base) {
+  for (const candidate of [`${base}.ts`, base, join(base, "index.ts")]) {
+    if (candidate.endsWith(".d.ts")) continue;
+    if (existsSync(candidate) && statSync(candidate).isFile()) return candidate;
+  }
+  return null;
+}
+
+/**
+ * Finds every first-party module reachable from the entries. Throws when the
+ * graph contains something the browser build cannot resolve, so drift fails
+ * the build instead of shipping.
+ */
+function collectModules(entryFiles) {
+  const modules = new Set();
+  const queue = [...entryFiles];
+  while (queue.length > 0) {
+    const file = queue.pop();
+    if (modules.has(file)) continue;
+    modules.add(file);
+    const code = readFileSync(file, "utf8");
+    const specifiers = [
+      ...[...code.matchAll(importFromRe)].map((match) => [match[2], match[4]]),
+      ...[...code.matchAll(sideEffectRe)].map((match) => ["", match[3]]),
+    ];
+    for (const [typeMarker, specifier] of specifiers) {
+      if (typeMarker) continue; // erased by the TypeScript emit
+      if (!specifier.startsWith(".")) {
+        if (!thirdParty.has(specifier)) {
+          throw new Error(`${relative(root, file)}: bare import "${specifier}" is not vendored`);
+        }
+        continue;
+      }
+      const target = firstModuleFile(resolve(dirname(file), specifier));
+      if (!target) {
+        throw new Error(`${relative(root, file)}: cannot resolve "${specifier}"`);
+      }
+      queue.push(target);
+    }
+  }
+  return [...modules];
+}
+
+// --- emit -------------------------------------------------------------------
+
+/**
+ * Emits one .js per first-party module with the TypeScript compiler, comments
+ * preserved. Throws on any type error.
+ */
+function emitModules(modules, outDir) {
+  const program = ts.createProgram(modules, {
+    target: ts.ScriptTarget.ES2022,
+    module: ts.ModuleKind.ESNext,
+    moduleResolution: ts.ModuleResolutionKind.Bundler,
+    lib: ["lib.es2023.d.ts", "lib.dom.d.ts"],
+    types: ["chrome"],
+    strict: true,
+    esModuleInterop: true,
+    skipLibCheck: true,
+    resolveJsonModule: true,
+    isolatedModules: true,
+    rootDir: srcDir,
+    outDir,
+    rewriteRelativeImportExtensions: true,
+    noEmitOnError: true,
+    sourceMap: false,
+  });
+  const diagnostics = ts.getPreEmitDiagnostics(program);
+  if (diagnostics.length > 0) {
+    const report = ts.formatDiagnostics(diagnostics, {
+      getCurrentDirectory: () => root,
+      getCanonicalFileName: (name) => name,
+      getNewLine: () => "\n",
+    });
+    throw new Error(`TypeScript emit failed:\n${report}`);
+  }
+  program.emit();
+}
+
+// --- vendor specifier rewriting and integrity ------------------------------
+// tsc leaves bare npm specifiers alone; they must point at the vendored
+// bundles. Afterwards every remaining import in dist must resolve to a real
+// file, so a forgotten module fails the build instead of the browser.
+
+const importSpecRe = /(\bfrom\s*|\bimport\s*|\bimport\s*\(\s*)(["'])([^"']+)\2/g;
+
+async function rewriteAndCheckImports(outDir) {
+  const jsFiles = [];
+  for (const dir of ["extension", "core"]) {
+    jsFiles.push(...(await walk(join(outDir, dir))).map((path) => join(outDir, dir, path)));
+  }
+  for (const file of jsFiles) {
+    const relFile = relative(root, file);
+    const code = await readFile(file, "utf8");
+    const rewritten = code.replace(importSpecRe, (whole, lead, quote, specifier) => {
+      if (!specifier.startsWith(".")) {
+        if (!thirdParty.has(specifier)) {
+          throw new Error(`${relFile}: unhandled bare import "${specifier}"`);
+        }
+        const target = relative(dirname(file), join(outDir, "vendor", `${specifier}.js`));
+        return `${lead}${quote}${target}${quote}`;
+      }
+      // tsc keeps extensionless relative specifiers; the browser needs the
+      // exact emitted file name (including a directory's index.js).
+      const candidates = [`${specifier}.js`, `${specifier}/index.js`];
+      const found = candidates.find((candidate) => existsSync(resolve(dirname(file), candidate)));
+      if (!found) {
+        throw new Error(`${relFile}: "${specifier}" resolves to no dist file`);
+      }
+      return `${lead}${quote}${found}${quote}`;
+    });
+    if (rewritten !== code) await writeFile(file, rewritten);
+  }
+}
 
 async function loadManifestBuilder() {
   const bundled = await build({
@@ -37,8 +174,8 @@ async function loadManifestBuilder() {
 
 async function walk(directory, prefix = "") {
   const paths = [];
-  const entries = await readdir(join(directory, prefix), { withFileTypes: true });
-  for (const entry of entries) {
+  const list = await readdir(join(directory, prefix), { withFileTypes: true });
+  for (const entry of list) {
     const path = prefix ? `${prefix}/${entry.name}` : entry.name;
     if (entry.isDirectory()) {
       paths.push(...(await walk(directory, path)));
@@ -50,11 +187,11 @@ async function walk(directory, prefix = "") {
 }
 
 async function zipDirectory(directory, outFile) {
-  const entries = {};
+  const paths = {};
   for (const path of await walk(directory)) {
-    entries[path] = new Uint8Array(await readFile(join(directory, path)));
+    paths[path] = new Uint8Array(await readFile(join(directory, path)));
   }
-  const zipped = zipSync(entries, { level: 9 });
+  const zipped = zipSync(paths, { level: 9 });
   await writeFile(outFile, zipped);
   return zipped.length;
 }
@@ -63,17 +200,22 @@ async function buildBrowser(browser, version, buildManifest) {
   const outDir = join(distDir, browser);
   await rm(outDir, { recursive: true, force: true });
   await mkdir(outDir, { recursive: true });
+  const target = browser === "chrome" ? "chrome128" : "firefox128";
 
+  // Third-party libraries keep their own bundled, clearly separated files.
   await build({
-    entryPoints: [join(sourceDir, "popup.ts"), join(sourceDir, "app.ts")],
-    outdir: outDir,
+    entryPoints: [...thirdParty],
+    outdir: join(outDir, "vendor"),
     bundle: true,
-    format: "iife",
+    format: "esm",
     platform: "browser",
-    target: browser === "chrome" ? "chrome128" : "firefox128",
+    target,
     sourcemap: false,
     logLevel: "warning",
   });
+
+  emitModules(collectModules(entries), outDir);
+  await rewriteAndCheckImports(outDir);
 
   for (const name of staticFiles) {
     await cp(join(sourceDir, name), join(outDir, name));
@@ -81,16 +223,16 @@ async function buildBrowser(browser, version, buildManifest) {
   for (const name of staticDirs) {
     await cp(join(sourceDir, name), join(outDir, name), { recursive: true });
   }
+  // The UI strings ship as packaged JSON, fetched at runtime — they never live
+  // inside the JS. The loader resolves them relative to i18n/page.js.
+  await cp(localeDir, join(outDir, "extension", "i18n", "locales"), { recursive: true });
 
   const manifest = buildManifest(browser, version);
-  await writeFile(
-    join(outDir, "manifest.json"),
-    `${JSON.stringify(manifest, null, 2)}\n`,
-  );
+  await writeFile(join(outDir, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
 
   const zipName = `bandai-tcg-history-${browser}-${version}.zip`;
   const bytes = await zipDirectory(outDir, join(artifactsDir, zipName));
-  return { outDir, zipName, bytes };
+  return { outDir, zipName, bytes, files: (await walk(outDir)).length };
 }
 
 async function main() {
@@ -101,7 +243,7 @@ async function main() {
   for (const browser of ["chrome", "firefox"]) {
     const result = await buildBrowser(browser, pkg.version, buildManifest);
     console.log(
-      `${browser}: ${result.outDir} → web-artifacts/${result.zipName} (${result.bytes} bytes)`,
+      `${browser}: ${result.outDir} (${result.files} files) → web-artifacts/${result.zipName} (${result.bytes} bytes)`,
     );
   }
 }

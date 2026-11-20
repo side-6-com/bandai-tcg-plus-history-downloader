@@ -1,9 +1,12 @@
-import en from "./locales/en.json";
-import es from "./locales/es.json";
-import ja from "./locales/ja.json";
-import ms from "./locales/ms.json";
-import zhCN from "./locales/zh-CN.json";
-import zhTW from "./locales/zh-TW.json";
+// Localization logic. The strings themselves live in locales/<locale>.json and
+// are loaded at runtime (see page.ts) — nothing is inlined into the JS.
+
+// Type-only: erased at runtime, so the English catalog still types the keys
+// without its contents ever being bundled into the JS.
+import type en from "./locales/en.json";
+
+/** One locale's string catalog: flat `key: text` with `{name}` placeholders. */
+export type Catalog = Record<string, string>;
 
 export type MessageKey = keyof typeof en;
 export type MessageValues = Record<string, string | number>;
@@ -11,15 +14,6 @@ export type Translate = (key: MessageKey, values?: MessageValues) => string;
 
 export const LOCALES = ["en", "zh-TW", "zh-CN", "ja", "ms", "es"] as const;
 export type Locale = (typeof LOCALES)[number];
-
-export const CATALOGS: Record<Locale, Record<string, string>> = {
-  en,
-  "zh-TW": zhTW,
-  "zh-CN": zhCN,
-  ja,
-  ms,
-  es,
-};
 
 /**
  * Picks the best supported locale for a browser's language preference list
@@ -58,11 +52,14 @@ export function fillPlaceholders(
   );
 }
 
-/** Translator for one locale; a key missing there falls back to English. */
-export function createTranslator(locale: Locale): Translate {
-  const catalog = CATALOGS[locale];
-  return (key, values) =>
-    fillPlaceholders(catalog[key] ?? CATALOGS.en[key] ?? key, values);
+/**
+ * Translator for one catalog. Keys missing from the primary catalog (the
+ * browser's language) fall back to the fallback catalog (English); keys
+ * missing from both render as the key itself. Calls with the key are typed,
+ * so a typo fails typecheck against the English catalog.
+ */
+export function createTranslator(primary: Catalog, fallback: Catalog = {}): Translate {
+  return (key, values) => fillPlaceholders(primary[key] ?? fallback[key] ?? key, values);
 }
 
 /**
@@ -83,19 +80,4 @@ export function applyTranslations(root: ParentNode, t: Translate): void {
 export interface PageI18n {
   locale: Locale;
   t: Translate;
-}
-
-/** Resolves the browser locale, translates the page and sets `<html lang>`. */
-export function initPageI18n(): PageI18n {
-  const languages =
-    typeof navigator === "undefined"
-      ? []
-      : navigator.languages?.length
-        ? navigator.languages
-        : [navigator.language];
-  const locale = resolveLocale(languages);
-  const t = createTranslator(locale);
-  document.documentElement.lang = locale;
-  applyTranslations(document, t);
-  return { locale, t };
 }
