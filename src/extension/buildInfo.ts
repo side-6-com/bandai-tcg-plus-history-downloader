@@ -1,13 +1,9 @@
-// Build provenance for the version line. The git version (describe, with
-// "+dirty" when the tree has modified tracked files), short sha and date are
-// written by scripts/build-extension.mjs into build-info.json at build time
-// and fetched here at runtime, like the locale catalogs — never inlined into
-// the JS.
+// Reads the packaged Git commit and working tree status for the version line.
 
 import { extensionApi } from "./api";
 
 interface BuildInfo {
-  gitVersion?: string;
+  dirty?: boolean;
   sha?: string;
   date?: string;
 }
@@ -22,8 +18,8 @@ async function loadBuildInfo(): Promise<BuildInfo> {
 }
 
 /**
- * Fills the version line: `v0.2.0 · 0155a5f · 2026-11-19`, or
- * `v0.2.0+dirty · …` when the build came from a tree with modified tracked
+ * Fills the version line: `v0.2.0 · 0155a5f12345 · 2026-11-19`, or
+ * `v0.2.0 · 0155a5f12345+dirty · …` when the build came from a tree with modified tracked
  * files. The version comes from the manifest (what the browser itself shows);
  * if the build info cannot be read, only the version is shown.
  * Language-neutral separators.
@@ -31,9 +27,9 @@ async function loadBuildInfo(): Promise<BuildInfo> {
 export async function renderBuildInfo(target: HTMLElement): Promise<void> {
   const version = extensionApi().runtime.getManifest().version;
   const info = await loadBuildInfo().catch(() => EMPTY_INFO);
-  const dirty = info.gitVersion?.endsWith("+dirty") ? "+dirty" : "";
-  const parts = [`v${version}${dirty}`];
-  if (info.sha) parts.push(info.sha);
+  const dirty = info.dirty ? "+dirty" : "";
+  const parts = [`v${version}`];
+  if (info.sha) parts.push(`${info.sha.slice(0, 12)}${dirty}`);
   if (info.date) parts.push(info.date);
   target.textContent = parts.join(" · ");
 }

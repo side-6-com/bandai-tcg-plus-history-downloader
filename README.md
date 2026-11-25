@@ -33,10 +33,13 @@ pnpm build:extension   # dist/{chrome,firefox}/ and web-artifacts/*.zip
 pnpm lint:extension    # web-ext lint -s dist/firefox
 ```
 
-The build also stamps `extension/build-info.json` (git version, short sha,
-commit date — `gitVersion` gains `+dirty` when the working tree has modified
-tracked files) and keeps an unversioned `web-artifacts/bandai-tcg-history-<browser>.zip`
-symlink pointing at the latest per-version zip.
+Build from a Git checkout with a valid HEAD. Both browser builds include the
+full commit SHA, commit date, and tracked working tree status in
+`extension/build-info.json`. ZIP files are named
+`bandai-tcg-history-<browser>-<version>-<sha>.zip` and the extension UI displays
+the first 12 SHA characters. Both append `+dirty` to the SHA when tracked files
+have changed. The unversioned `web-artifacts/bandai-tcg-history-<browser>.zip`
+symlink points to the latest build.
 
 The built output stays reviewable: `dist/<browser>/` holds one readable `.js`
 file per TypeScript source module (comments preserved, under `extension/` and

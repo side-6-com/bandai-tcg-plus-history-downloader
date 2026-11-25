@@ -10,7 +10,7 @@
 // this script and the tests share one implementation.
 
 import { existsSync, readFileSync, statSync } from "node:fs";
-import { cp, mkdir, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
+import { copyFile, lstat, mkdir, readFile, readdir, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { execFile } from "node:child_process";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -26,9 +26,16 @@ const srcDir = resolve(root, "src");
 const sourceDir = resolve(root, "src/extension");
 const distDir = resolve(root, "dist");
 const artifactsDir = resolve(root, "web-artifacts");
-const staticFiles = ["popup.html", "app.html", "style.css"];
-const staticDirs = ["icons", "_locales"];
-const localeDir = join(sourceDir, "i18n", "locales");
+const staticFiles = [
+  "popup.html",
+  "app.html",
+  "style.css",
+  "icons/icon-128.png",
+  ...["en", "es", "ja", "ms", "zh_CN", "zh_TW"].map((locale) => `_locales/${locale}/messages.json`),
+  ...["en", "es", "ja", "ms", "zh-CN", "zh-TW"].map(
+    (locale) => `i18n/locales/${locale}.json`,
+  ),
+];
 const entries = [join(sourceDir, "popup.ts"), join(sourceDir, "app.ts")];
 
 /** npm packages the browser build vendors under vendor/. */
@@ -36,24 +43,23 @@ const thirdParty = new Set(["openapi-fetch", "fflate"]);
 
 const runFile = promisify(execFile);
 
-/**
- * HEAD commit provenance for the pages' version line, empty outside git.
- * `gitVersion` is `git describe --tags --always --dirty=+dirty`: the tag when
- * HEAD is tagged, otherwise the short sha, with "+dirty" appended when the
- * working tree has modified tracked files. Untracked files are not dirty.
- */
+/** Reads HEAD once so both browser artifacts describe the same checkout. */
 async function buildProvenance() {
   const git = (args) =>
     runFile("git", args, { cwd: root }).then(({ stdout }) => stdout.trim());
+
   try {
-    const [gitVersion, sha, date] = await Promise.all([
-      git(["describe", "--tags", "--always", "--dirty=+dirty"]),
-      git(["rev-parse", "--short", "HEAD"]),
-      git(["show", "-s", "--format=%cs", "HEAD"]),
+    if (await git(["rev-parse", "--show-prefix"])) {
+      throw new Error("the extension must be built from its own Git checkout");
+    }
+    const sha = await git(["rev-parse", "--verify", "HEAD^{commit}"]);
+    const [date, trackedChanges] = await Promise.all([
+      git(["show", "-s", "--format=%cs", sha]),
+      git(["status", "--porcelain", "--untracked-files=no"]),
     ]);
-    return { gitVersion, sha, date };
-  } catch {
-    return {};
+    return { sha, date, dirty: trackedChanges.length > 0 };
+  } catch (error) {
+    throw new Error(`Cannot stamp extension build with a Git commit: ${error.message}`);
   }
 }
 
@@ -221,7 +227,7 @@ async function zipDirectory(directory, outFile) {
   return zipped.length;
 }
 
-async function buildBrowser(browser, version, buildManifest) {
+async function buildBrowser(browser, version, buildManifest, provenance) {
   const outDir = join(distDir, browser);
   await rm(outDir, { recursive: true, force: true });
   await mkdir(outDir, { recursive: true });
@@ -246,23 +252,25 @@ async function buildBrowser(browser, version, buildManifest) {
   // locale catalogs.
   await writeFile(
     join(outDir, "extension", "build-info.json"),
-    `${JSON.stringify(await buildProvenance(), null, 2)}\n`,
+    `${JSON.stringify(provenance, null, 2)}\n`,
   );
 
+  const assetRoot = await realpath(sourceDir);
   for (const name of staticFiles) {
-    await cp(join(sourceDir, name), join(outDir, name));
+    const path = name.startsWith("i18n/") ? join(outDir, "extension", name) : join(outDir, name);
+    const source = join(sourceDir, name);
+    if (!(await lstat(source)).isFile() || await realpath(source) !== join(assetRoot, name)) {
+      throw new Error(`Packaged asset must be a regular file: ${name}`);
+    }
+    await mkdir(dirname(path), { recursive: true });
+    await copyFile(source, path);
   }
-  for (const name of staticDirs) {
-    await cp(join(sourceDir, name), join(outDir, name), { recursive: true });
-  }
-  // The UI strings ship as packaged JSON, fetched at runtime — they never live
-  // inside the JS. The loader resolves them relative to i18n/page.js.
-  await cp(localeDir, join(outDir, "extension", "i18n", "locales"), { recursive: true });
 
   const manifest = buildManifest(browser, version);
   await writeFile(join(outDir, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
 
-  const zipName = `bandai-tcg-history-${browser}-${version}.zip`;
+  const dirty = provenance.dirty ? "+dirty" : "";
+  const zipName = `bandai-tcg-history-${browser}-${version}-${provenance.sha}${dirty}.zip`;
   const bytes = await zipDirectory(outDir, join(artifactsDir, zipName));
 
   // Unversioned "latest" link, replaced on every build.
@@ -275,11 +283,12 @@ async function buildBrowser(browser, version, buildManifest) {
 
 async function main() {
   const pkg = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
+  const provenance = await buildProvenance();
   const buildManifest = await loadManifestBuilder();
   await mkdir(artifactsDir, { recursive: true });
 
   for (const browser of ["chrome", "firefox"]) {
-    const result = await buildBrowser(browser, pkg.version, buildManifest);
+    const result = await buildBrowser(browser, pkg.version, buildManifest, provenance);
     console.log(
       `${browser}: ${result.outDir} (${result.files} files) → web-artifacts/${result.zipName} → web-artifacts/${result.latest} (${result.bytes} bytes)`,
     );
