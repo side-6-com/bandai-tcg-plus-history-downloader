@@ -81,7 +81,9 @@ though this extension exposes no web-accessible resources to pages.
 
 Saved downloads are kept in the extension's IndexedDB under the TCG+
 membership number returned by the signed-in Bandai profile. The extension
-uses only the membership number from the profile response. Resume, update,
+uses only the membership number from the profile response. The download page
+shows the account from the most recently used Bandai tab and rechecks it on
+focus. Resume, update,
 export and deletion all verify the current account. A renewed session for
 the same membership number can resume its saved run. **Delete saved data**
 clears the current account's run. Uninstalling removes all saved data, and

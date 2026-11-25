@@ -26,7 +26,7 @@ import {
   listStatus,
   progressTitle,
 } from "./progress";
-import { findWorkingAccount, listTokenTabs, lookupAccount, readTokenFromTab } from "./token";
+import { findAccountTab, lookupAccount, readTokenFromTab } from "./token";
 import { buildHistoryZip, ExportBlockedError, zipFileName } from "./zip";
 
 // Catalogs load asynchronously from the packaged JSON files; until then `t`
@@ -73,6 +73,7 @@ let runStartedAt = 0;
 let baseIndex: number | null = null;
 let database: Awaited<ReturnType<typeof createIndexedDBStore>> | null = null;
 let displayedAccount: string | null = null;
+let refreshOnIdle = false;
 
 function revokeBlobURL(): void {
   if (!blobURL) return;
@@ -120,8 +121,8 @@ function showError(error: unknown): void {
 
 /** The token and its verified membership number come from the same session. */
 async function acquireAccount(showStatus: boolean) {
-  const tabs = await listTokenTabs();
-  if (tabs.length === 0) {
+  const tab = await findAccountTab();
+  if (tab === null) {
     if (showStatus) {
       statusLine.textContent = t("noTab");
       const openButton = document.createElement("button");
@@ -136,17 +137,15 @@ async function acquireAccount(showStatus: boolean) {
     return null;
   }
 
-  const found = await findWorkingAccount(tabs, readTokenFromTab, (token) =>
-    lookupAccount(token, fetch, DEFAULT_BASE_URL),
-  );
-  if ("token" in found) return found;
+  const token = await readTokenFromTab(tab).catch(() => null);
+  if (!token) {
+    if (showStatus) statusLine.textContent = t("notSignedIn");
+    return null;
+  }
+  const account = await lookupAccount(token, fetch, DEFAULT_BASE_URL);
+  if ("membershipNumber" in account) return { token, ...account };
   if (showStatus) {
-    const messages = {
-      expired: "sessionExpired",
-      "not-signed-in": "notSignedIn",
-      unavailable: "accountUnavailable",
-    } as const;
-    statusLine.textContent = t(messages[found.reason]);
+    statusLine.textContent = t(account.reason === "expired" ? "sessionExpired" : "accountUnavailable");
   }
   return null;
 }
@@ -293,6 +292,7 @@ function setBusy(busy: boolean): void {
   resumeButton.disabled = busy;
   savedZipButton.disabled = busy;
   deleteSavedButton.disabled = busy;
+  if (!busy && refreshOnIdle) void refreshAccountView();
 }
 
 function renderSaved(saved: SavedRunSummary | null): void {
@@ -384,6 +384,40 @@ async function act(action: "new" | "resume" | "export" | "delete"): Promise<void
     setBusy(false);
   }
 }
+
+async function refreshAccountView(): Promise<void> {
+  refreshOnIdle = true;
+  document.body.classList.add("checking-account");
+  if (running) return;
+
+  refreshOnIdle = false;
+  setBusy(true);
+  try {
+    const account = await acquireAccount(false);
+    const membershipNumber = account?.membershipNumber ?? null;
+    if (membershipNumber === displayedAccount) return;
+
+    resetForNewRun();
+    renderSaved(null);
+    displayedAccount = null;
+    statusLine.textContent = t("statusReady");
+    if (membershipNumber && database) {
+      const files = await database.forAccount(membershipNumber).loadAll();
+      renderSaved(summarizeSavedRun(files));
+    }
+    displayedAccount = membershipNumber;
+  } catch {
+    resetForNewRun();
+    renderSaved(null);
+    displayedAccount = null;
+    statusLine.textContent = t("accountUnavailable");
+  } finally {
+    if (!refreshOnIdle) document.body.classList.remove("checking-account");
+    setBusy(false);
+  }
+}
+
+window.addEventListener("focus", () => void refreshAccountView());
 
 startButton.addEventListener("click", () => void act("new"));
 resumeButton.addEventListener("click", () => void act("resume"));

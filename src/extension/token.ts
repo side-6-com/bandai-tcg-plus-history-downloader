@@ -25,34 +25,32 @@ export function normalizeToken(raw: unknown): string | null {
   return value;
 }
 
-export interface TokenTab {
-  tabId: number;
-  title: string;
-  /** Active tab of the current window. */
-  active: boolean;
+/** Selects the Bandai tab the user visited most recently. */
+export async function findAccountTab(): Promise<number | null> {
+  const api = extensionApi();
+  const [tabs, activeTabs] = await Promise.all([
+    api.tabs.query({ url: BANDAI_SITE_PATTERN }),
+    api.tabs.query({ active: true, currentWindow: true }),
+  ]);
+  return selectAccountTab(tabs, activeTabs[0]?.id);
 }
 
-/** Open Bandai TCG+ tabs, with titles for the manual picker. */
-export async function listTokenTabs(): Promise<TokenTab[]> {
-  const api = extensionApi();
-  const tabs = await api.tabs.query({ url: BANDAI_SITE_PATTERN });
-  const activeTabs = await api.tabs.query({ active: true, currentWindow: true });
-  const activeID = activeTabs[0]?.id;
-  const candidates: TokenTab[] = [];
+export function selectAccountTab(
+  tabs: readonly Pick<chrome.tabs.Tab, "id" | "lastAccessed">[],
+  activeID?: number,
+): number | null {
+  let latest: number | null = null;
+  let latestAccess = -Infinity;
   for (const tab of tabs) {
     if (typeof tab.id !== "number") continue;
-    candidates.push({
-      tabId: tab.id,
-      title: tab.title ?? "Bandai TCG+",
-      active: tab.id === activeID,
-    });
+    if (tab.id === activeID) return tab.id;
+    const access = tab.lastAccessed ?? 0;
+    if (access > latestAccess) {
+      latest = tab.id;
+      latestAccess = access;
+    }
   }
-  return candidates;
-}
-
-/** The active tab first, then the others in the order the browser lists them. */
-export function orderTokenTabs(tabs: readonly TokenTab[]): TokenTab[] {
-  return [...tabs.filter((tab) => tab.active), ...tabs.filter((tab) => !tab.active)];
+  return latest;
 }
 
 export type AccountLookup =
@@ -84,32 +82,6 @@ export async function lookupAccount(
     // Network and parsing failures leave the account unverified.
   }
   return { reason: "unavailable" };
-}
-
-export type AccountSearch =
-  | { token: string; membershipNumber: string }
-  | { reason: "not-signed-in" | "expired" | "unavailable" };
-
-/** Selects the first tab whose account can be verified with its own token. */
-export async function findWorkingAccount(
-  tabs: readonly TokenTab[],
-  readToken: (tabId: number) => Promise<string | null>,
-  lookup: (token: string) => Promise<AccountLookup>,
-): Promise<AccountSearch> {
-  let reason: "not-signed-in" | "expired" | "unavailable" = "not-signed-in";
-  for (const tab of orderTokenTabs(tabs)) {
-    let token: string | null;
-    try {
-      token = await readToken(tab.tabId);
-    } catch {
-      continue;
-    }
-    if (!token) continue;
-    const account = await lookup(token);
-    if ("membershipNumber" in account) return { token, ...account };
-    if (reason !== "unavailable") reason = account.reason;
-  }
-  return { reason };
 }
 
 /**

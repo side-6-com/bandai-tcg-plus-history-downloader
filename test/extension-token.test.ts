@@ -1,12 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  findWorkingAccount,
-  normalizeToken,
-  orderTokenTabs,
-  lookupAccount,
-  type TokenTab,
-} from "../src/extension/token";
+import { lookupAccount, normalizeToken, selectAccountTab } from "../src/extension/token";
 
 describe("normalizeToken", () => {
   it("accepts a plain token", () => {
@@ -53,41 +47,18 @@ describe("normalizeToken", () => {
   });
 });
 
-describe("trying tabs in order", () => {
-  const tab = (tabId: number, active = false): TokenTab => ({ tabId, title: `t${tabId}`, active });
+describe("selectAccountTab", () => {
+  const tabs = [
+    { id: 1, lastAccessed: 500 },
+    { id: 2, lastAccessed: 800 },
+    { id: 3, lastAccessed: 600 },
+  ];
 
-  it("puts the active tab first and keeps the rest in order", () => {
-    expect(orderTokenTabs([tab(1), tab(2, true), tab(3)]).map((x) => x.tabId)).toEqual([2, 1, 3]);
-    expect(orderTokenTabs([]).map((x) => x.tabId)).toEqual([]);
-  });
-
-  it("skips tabs without a verified account and keeps the ID paired with its token", async () => {
-    const tokens: Record<number, string | null> = { 1: null, 2: "rejected", 3: "verified" };
-    const asked: number[] = [];
-    const found = await findWorkingAccount(
-      [tab(1), tab(2), tab(3)],
-      async (id) => {
-        asked.push(id);
-        return tokens[id];
-      },
-      async (token) => token === "verified"
-        ? { membershipNumber: "0000000001" }
-        : { reason: "expired" },
-    );
-    expect(found).toEqual({ token: "verified", membershipNumber: "0000000001" });
-    expect(asked).toEqual([1, 2, 3]);
-  });
-
-  it("fails closed when an account cannot be verified", async () => {
-    expect(await findWorkingAccount([tab(1)], async () => "t", async () => ({
-      reason: "unavailable",
-    }))).toEqual({ reason: "unavailable" });
-    expect(await findWorkingAccount([tab(1)], async () => "t", async () => ({
-      reason: "expired",
-    }))).toEqual({ reason: "expired" });
-    expect(await findWorkingAccount([tab(1)], async () => null, async () => ({
-      membershipNumber: "0000000001",
-    }))).toEqual({ reason: "not-signed-in" });
+  it("prefers the active Bandai tab and otherwise the most recently accessed one", () => {
+    expect(selectAccountTab(tabs, 3)).toBe(3);
+    expect(selectAccountTab(tabs, 999)).toBe(2);
+    expect(selectAccountTab(tabs)).toBe(2);
+    expect(selectAccountTab([])).toBeNull();
   });
 });
 
