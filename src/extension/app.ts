@@ -74,6 +74,7 @@ let baseIndex: number | null = null;
 let database: Awaited<ReturnType<typeof createIndexedDBStore>> | null = null;
 let displayedAccount: string | null = null;
 let refreshOnIdle = false;
+let downloading = false;
 
 function revokeBlobURL(): void {
   if (!blobURL) return;
@@ -363,6 +364,8 @@ async function act(action: "new" | "resume" | "export" | "delete"): Promise<void
     }
     resetForNewRun();
     runStartedAt = Date.now();
+    downloading = true;
+    document.body.classList.remove("checking-account");
 
     const storage = createPersistentStorage(store ?? null, resuming?.files, token);
     const result = await downloadHistory({
@@ -381,13 +384,14 @@ async function act(action: "new" | "resume" | "export" | "delete"): Promise<void
   } catch (error) {
     showError(error);
   } finally {
+    downloading = false;
     setBusy(false);
   }
 }
 
 async function refreshAccountView(): Promise<void> {
   refreshOnIdle = true;
-  document.body.classList.add("checking-account");
+  if (!downloading) document.body.classList.add("checking-account");
   if (running) return;
 
   refreshOnIdle = false;
