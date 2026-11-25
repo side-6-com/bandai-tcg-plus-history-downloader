@@ -1,6 +1,6 @@
 {
   "name": "bandai-tcg-api-downloader",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "private": true,
   "type": "module",
   "engines": {
@@ -13,7 +13,8 @@
     "lint:extension": "web-ext lint -s dist/firefox --warnings-as-errors",
     "test": "vitest run",
     "tsc": "tsc --noEmit",
-    "lint": "oxlint . --ignore-pattern 'src/core/generated/*'",
+    "lint": "oxlint . --ignore-pattern 'src/core/generated/*' && pnpm lint:css",
+    "lint:css": "stylelint src/extension/style.css",
     "format": "oxfmt ."
   },
   "dependencies": {
@@ -28,6 +29,8 @@
     "openapi-typescript": "^7.13.0",
     "oxfmt": "^0.68.0",
     "oxlint": "^1.94.0",
+    "stylelint": "^18.1.0",
+    "stylelint-config-recommended": "^19.1.0",
     "tsx": "^4.23.15",
     "typescript": "5.9.3",
     "vitest": "^5.1.1",

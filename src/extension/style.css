@@ -91,12 +91,6 @@ button.secondary {
   color: var(--muted);
 }
 
-.message:empty,
-.meta:empty,
-#deck-count:empty {
-  display: none;
-}
-
 .progress-block {
   margin: 16px 0;
 }
@@ -117,6 +111,12 @@ progress {
   margin: 4px 0 0;
   color: var(--muted);
   font-size: 12px;
+}
+
+.message:empty,
+.meta:empty,
+#deck-count:empty {
+  display: none;
 }
 
 .banner {

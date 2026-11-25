@@ -30,7 +30,8 @@ zip with the CLI layout (`manifest.json` + `generations/<gen>/raw/**`, including
 ```sh
 pnpm install
 pnpm build:extension   # dist/{chrome,firefox,edge,opera,safari}/ and web-artifacts/*.zip
-pnpm lint:extension    # web-ext lint -s dist/firefox
+pnpm lint:extension    # Firefox manifest and package checks
+pnpm lint              # JavaScript, TypeScript, and extension CSS checks
 ```
 
 Build from a Git checkout with a valid HEAD. All browser builds include the
