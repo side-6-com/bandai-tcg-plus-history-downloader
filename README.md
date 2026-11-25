@@ -49,7 +49,7 @@ JSON and are fetched at runtime.
 
 - **Chrome:** open `chrome://extensions`, enable Developer mode, choose
   **Load unpacked**, and select `dist/chrome/`.
-- **Firefox:** open `about:debugging#/runtime/this-firefox`, choose **Load
+- **Firefox 142 or later:** open `about:debugging#/runtime/this-firefox`, choose **Load
   Temporary Add-on…**, and select `dist/firefox/manifest.json`. The generated
   zip is unsigned; installing it permanently needs a signed build (or Firefox
   Developer Edition/Nightly with signature checks disabled).

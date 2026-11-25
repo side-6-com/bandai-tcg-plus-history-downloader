@@ -28,7 +28,7 @@ const distDir = resolve(root, "dist");
 const artifactsDir = resolve(root, "web-artifacts");
 const browserTargets = {
   chrome: "chrome128",
-  firefox: "firefox128",
+  firefox: "firefox142",
   edge: "edge128",
   opera: "chrome128",
   safari: "safari17.4",

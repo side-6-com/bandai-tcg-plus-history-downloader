@@ -36,7 +36,7 @@ describe("buildManifest", () => {
     expect(manifest.browser_specific_settings).toEqual({
       gecko: {
         id: GECKO_EXTENSION_ID,
-        strict_min_version: "128.0",
+        strict_min_version: "142.0",
         data_collection_permissions: { required: ["none"] },
       },
     });

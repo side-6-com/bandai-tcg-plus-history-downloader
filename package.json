@@ -1,6 +1,6 @@
 {
   "name": "bandai-tcg-api-downloader",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "private": true,
   "type": "module",
   "engines": {
@@ -10,7 +10,7 @@
     "download": "tsx src/node/cli.ts download",
     "generate-types": "node scripts/generate-api-types.mjs",
     "build:extension": "node scripts/build-extension.mjs",
-    "lint:extension": "web-ext lint -s dist/firefox",
+    "lint:extension": "web-ext lint -s dist/firefox --warnings-as-errors",
     "test": "vitest run",
     "tsc": "tsc --noEmit",
     "lint": "oxlint . --ignore-pattern 'src/core/generated/*'",

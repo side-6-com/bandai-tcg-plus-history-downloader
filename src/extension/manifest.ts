@@ -3,7 +3,7 @@ import baseManifest from "./manifest.base.json";
 export type ExtensionBrowser = "chrome" | "firefox" | "edge" | "opera" | "safari";
 
 export const GECKO_EXTENSION_ID = "bandai-tcg-history-downloader@side-6.com";
-export const GECKO_MIN_VERSION = "128.0";
+export const GECKO_MIN_VERSION = "142.0";
 
 export interface GeckoSettings {
   id: string;
