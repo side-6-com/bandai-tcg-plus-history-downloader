@@ -222,8 +222,8 @@ export class BandaiApiClient {
       let parseError: string | undefined;
       try {
         json = JSON.parse(text);
-      } catch (error) {
-        parseError = `${label} returned malformed JSON: ${errorMessage(error)}`;
+      } catch {
+        parseError = `${label} returned malformed JSON`;
       }
 
       return {

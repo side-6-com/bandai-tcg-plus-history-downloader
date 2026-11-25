@@ -119,10 +119,10 @@ describe("trying tabs in order", () => {
 
 describe("probeToken", () => {
   const base = "https://api.example.test";
-  it("maps statuses and sends only the auth header", async () => {
-    const seen: Array<{ url: string; headers: Record<string, string> }> = [];
+  it("maps statuses and blocks credential forwarding through redirects", async () => {
+    const seen: Array<{ url: string; init: RequestInit }> = [];
     const make = (status: number) => async (url: string, init: RequestInit) => {
-      seen.push({ url, headers: init.headers as Record<string, string> });
+      seen.push({ url, init });
       return new Response("{}", { status });
     };
     expect(await probeToken("tok", make(200), base)).toBe("ok");
@@ -139,6 +139,10 @@ describe("probeToken", () => {
       ),
     ).toBe("unknown");
     expect(seen[0].url).toContain("/api/user/my/event?");
-    expect(seen[0].headers["X-Authentication"]).toBe("tok");
+    expect(seen[0].init).toMatchObject({
+      headers: { "X-Authentication": "tok", Accept: "application/json" },
+      redirect: "error",
+      credentials: "omit",
+    });
   });
 });

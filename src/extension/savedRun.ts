@@ -1,5 +1,5 @@
 import type { HistoryManifest, HistoryStorage } from "../core/types";
-import { ExportBlockedError } from "./zip";
+import { assertNoTokenInFile } from "./zip";
 
 const DB_NAME = "bandai-tcg-history";
 const STORE = "files";
@@ -128,7 +128,7 @@ export function createPersistentStorage(
   return {
     files,
     async writeText(path, contents) {
-      if (token && contents.includes(token)) throw new ExportBlockedError();
+      if (token) assertNoTokenInFile(path, contents, token);
       if (store) await store.put(path, contents);
       files.set(path, contents);
     },

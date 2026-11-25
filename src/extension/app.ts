@@ -331,7 +331,7 @@ async function start(mode: "new" | "resume"): Promise<void> {
     if (!resuming) await store?.clear();
     const storage = createPersistentStorage(store, resuming ? resuming.files : new Map(), token);
     const result = await downloadHistory({
-      fetch: (request) => fetch(request),
+      fetch: (request) => fetch(request, { redirect: "error", credentials: "omit" }),
       storage,
       authToken: token,
       onProgressEvent: handleProgress,

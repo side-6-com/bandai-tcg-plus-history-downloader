@@ -21,8 +21,15 @@ export function assertNoTokenLeak(
   token: string | null,
 ): void {
   if (!token) return;
-  for (const contents of files.values()) {
-    if (contents.includes(token)) throw new ExportBlockedError();
+  for (const [path, contents] of files) {
+    assertNoTokenInFile(path, contents, token);
+  }
+}
+
+export function assertNoTokenInFile(path: string, contents: string, token: string): void {
+  const escapedToken = JSON.stringify(token).slice(1, -1);
+  if (path.includes(token) || contents.includes(token) || contents.includes(escapedToken)) {
+    throw new ExportBlockedError();
   }
 }
 

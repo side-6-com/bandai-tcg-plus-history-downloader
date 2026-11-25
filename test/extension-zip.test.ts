@@ -50,6 +50,15 @@ describe("buildHistoryZip", () => {
     }
   });
 
+  it("blocks tokens escaped in JSON or present in entry names", () => {
+    const token = 'fixture"token';
+    const escaped = new Map([["manifest.json", JSON.stringify({ value: token })]]);
+    const inName = new Map([[`raw/${token}.json`, "{}"]]);
+
+    expect(() => buildHistoryZip(escaped, token)).toThrow(ExportBlockedError);
+    expect(() => buildHistoryZip(inName, token)).toThrow(ExportBlockedError);
+  });
+
   it("ignores the guard when no token is supplied", () => {
     const files = new Map([["manifest.json", "anything"]]);
     expect(() => assertNoTokenLeak(files, "")).not.toThrow();

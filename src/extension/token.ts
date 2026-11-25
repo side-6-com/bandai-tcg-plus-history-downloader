@@ -1,5 +1,5 @@
 import { extensionApi } from "./api";
-import { BANDAI_SITE_PATTERN } from "./hosts";
+import { BANDAI_SITE_ORIGIN, BANDAI_SITE_PATTERN } from "./hosts";
 
 const MAX_TOKEN_LENGTH = 4_096;
 const PRINTABLE_ASCII = /^[\x21-\x7E]+$/;
@@ -71,7 +71,11 @@ export async function probeToken(
   try {
     const response = await fetchImpl(
       `${baseUrl}/api/user/my/event?game_title_id=15&limit=1&offset=0&past_event_display_flg=1&selected_tab=3`,
-      { headers: { "X-Authentication": token, Accept: "application/json" } },
+      {
+        headers: { "X-Authentication": token, Accept: "application/json" },
+        redirect: "error",
+        credentials: "omit",
+      },
     );
     if (response.status === 401 || response.status === 403) return "rejected";
     return response.ok ? "ok" : "unknown";
@@ -119,7 +123,8 @@ export async function findWorkingToken(
 export async function readTokenFromTab(tabId: number): Promise<string | null> {
   const results = await extensionApi().scripting.executeScript({
     target: { tabId },
-    func: () => localStorage.getItem("userToken"),
+    args: [BANDAI_SITE_ORIGIN],
+    func: (origin) => location.origin === origin ? localStorage.getItem("userToken") : null,
   });
   return normalizeToken(results[0]?.result);
 }
