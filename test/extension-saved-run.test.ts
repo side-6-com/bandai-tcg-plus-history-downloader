@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { downloadHistory } from "../src/core/download";
 import type { FetchLike } from "../src/core/types";
@@ -35,6 +35,9 @@ function fixtureFetch(failPaths: string[] = []): FetchLike {
   };
 }
 
+const ACCOUNT = "0000000001";
+const OTHER_ACCOUNT = "0000000002";
+
 const options = {
   authToken: "fixture-token-value",
   generation: "run",
@@ -43,59 +46,77 @@ const options = {
 };
 
 describe("saved run in IndexedDB", () => {
-  it("round-trips files and clears them", async () => {
-    const store = await createIndexedDBStore(new IDBFactory());
-    await store.put("a/b.json", "one");
-    await store.put("manifest.json", "two");
-    expect([...(await store.loadAll())].sort()).toEqual([
-      ["a/b.json", "one"],
-      ["manifest.json", "two"],
-    ]);
-    await store.clear();
-    expect((await store.loadAll()).size).toBe(0);
+  it("isolates the same paths and deletes files only for the selected account", async () => {
+    const database = await createIndexedDBStore(new IDBFactory());
+    const first = database.forAccount(ACCOUNT);
+    const second = database.forAccount(OTHER_ACCOUNT);
+    await first.put("manifest.json", "first");
+    expect((await second.loadAll()).size).toBe(0);
+    await second.put("manifest.json", "second");
+    expect(await first.loadAll()).toEqual(new Map([["manifest.json", "first"]]));
+    expect(await second.loadAll()).toEqual(new Map([["manifest.json", "second"]]));
+    await second.clear();
+    expect((await second.loadAll()).size).toBe(0);
+    expect(await first.loadAll()).toEqual(new Map([["manifest.json", "first"]]));
   });
 
-  it("purges saved data after the retention period and keeps it before", async () => {
-    const store = await createIndexedDBStore(new IDBFactory());
+  it("purges accounts independently based on their last write", async () => {
+    const database = await createIndexedDBStore(new IDBFactory());
+    const first = database.forAccount(ACCOUNT);
+    const second = database.forAccount(OTHER_ACCOUNT);
+    const clock = vi.spyOn(Date, "now");
     const day = 24 * 60 * 60 * 1000;
-    await store.put("manifest.json", "x");
-    const written = Date.now();
-    expect(await store.purgeExpired(30 * day, written + 29 * day)).toBe(false);
-    expect((await store.loadAll()).size).toBe(1);
-    expect(await store.purgeExpired(30 * day, written + 31 * day)).toBe(true);
-    expect((await store.loadAll()).size).toBe(0);
+    const start = Date.now();
+    try {
+      clock.mockReturnValue(start);
+      await first.put("manifest.json", "first");
+      await second.put("manifest.json", "second");
+      clock.mockReturnValue(start + day * 10);
+      await second.put("raw/event.json", "second");
+    } finally {
+      clock.mockRestore();
+    }
+    expect(await database.purgeExpired(30 * day, start + 29 * day)).toEqual(new Set());
+    expect(await database.purgeExpired(30 * day, start + 31 * day)).toEqual(new Set([ACCOUNT]));
+    expect((await first.loadAll()).size).toBe(0);
+    expect((await second.loadAll()).size).toBe(2);
   });
 
-  it("never lists the retention stamp as a file, and a new write renews it", async () => {
-    const store = await createIndexedDBStore(new IDBFactory());
-    await store.put("a.json", "one");
-    expect([...(await store.loadAll()).keys()]).toEqual(["a.json"]);
-    const day = 24 * 60 * 60 * 1000;
-    await store.put("b.json", "two");
-    expect(await store.purgeExpired(30 * day, Date.now() + 29 * day)).toBe(false);
-  });
-
-  it("stamps unstamped data instead of deleting it, and ignores an empty store", async () => {
+  it("leaves legacy files unassigned until their retention period expires", async () => {
     const factory = new IDBFactory();
-    const raw = await new Promise<IDBDatabase>((resolve) => {
-      const open = factory.open("bandai-tcg-history", 1);
-      open.onupgradeneeded = () => open.result.createObjectStore("files");
-      open.onsuccess = () => resolve(open.result);
+    const open = (version: number) => new Promise<IDBDatabase>((resolve, reject) => {
+      const req = factory.open("bandai-tcg-history", version);
+      req.onupgradeneeded = () => req.result.createObjectStore("files");
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
     });
+    const raw = await open(1);
     const tx = raw.transaction("files", "readwrite");
     tx.objectStore("files").put("legacy", "manifest.json");
     await new Promise((r) => (tx.oncomplete = r));
     raw.close();
-    const store = await createIndexedDBStore(factory);
+
+    const database = await createIndexedDBStore(factory);
     const day = 24 * 60 * 60 * 1000;
-    expect(await store.purgeExpired(30 * day, Date.now() + 100 * day)).toBe(false);
-    expect((await store.loadAll()).size).toBe(1);
-    expect(await (await createIndexedDBStore(new IDBFactory())).purgeExpired(1)).toBe(false);
+    const now = Date.now();
+    expect(await database.purgeExpired(30 * day, now)).toEqual(new Set());
+    expect((await database.forAccount(ACCOUNT).loadAll()).size).toBe(0);
+    expect((await database.forAccount(OTHER_ACCOUNT).loadAll()).size).toBe(0);
+    const upgraded = await open(2);
+    const legacyFiles = () => new Promise<IDBValidKey[]>((resolve, reject) => {
+      const req = upgraded.transaction("files").objectStore("files").getAllKeys();
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    expect(await legacyFiles()).toContain("manifest.json");
+    await database.purgeExpired(30 * day, now + 31 * day);
+    expect(await legacyFiles()).toEqual([]);
+    upgraded.close();
   });
 
   it("lets an interrupted download resume from what the browser kept", async () => {
     const factory = new IDBFactory();
-    const store = await createIndexedDBStore(factory);
+    const store = (await createIndexedDBStore(factory)).forAccount(ACCOUNT);
 
     const first = createPersistentStorage(store, new Map(), options.authToken);
     const interrupted = await downloadHistory({
@@ -106,7 +127,9 @@ describe("saved run in IndexedDB", () => {
     expect(interrupted.complete).toBe(false);
 
     // A new page load: a fresh store handle on the same database.
-    const reopened = await createIndexedDBStore(factory);
+    const database = await createIndexedDBStore(factory);
+    expect(summarizeSavedRun(await database.forAccount(OTHER_ACCOUNT).loadAll())).toBeNull();
+    const reopened = database.forAccount(ACCOUNT);
     const summary = summarizeSavedRun(await reopened.loadAll());
     expect(summary).not.toBeNull();
     expect(summary!.complete).toBe(false);
@@ -117,11 +140,12 @@ describe("saved run in IndexedDB", () => {
     const base = fixtureFetch();
     const second = await downloadHistory({
       ...options,
+      authToken: "refreshed-fixture-token",
       fetch: async (r) => {
         calls.push(new URL(r.url).pathname);
         return base(r);
       },
-      storage: createPersistentStorage(reopened, summary!.files, options.authToken),
+      storage: createPersistentStorage(reopened, summary!.files, "refreshed-fixture-token"),
       resumeFrom: summary!.manifest,
     });
     expect(second.complete).toBe(true);
@@ -135,7 +159,7 @@ describe("saved run in IndexedDB", () => {
   });
 
   it("refuses to persist a response that echoes the session token", async () => {
-    const store = await createIndexedDBStore(new IDBFactory());
+    const store = (await createIndexedDBStore(new IDBFactory())).forAccount(ACCOUNT);
     const storage = createPersistentStorage(store, new Map(), "secret-token-value");
     await expect(storage.writeText("x.json", "echo secret-token-value here")).rejects.toBeInstanceOf(
       ExportBlockedError,
@@ -176,7 +200,7 @@ describe("resuming when new events have appeared", () => {
   }
 
   it("downloads the new event and leaves finished ones alone", async () => {
-    const store = await createIndexedDBStore(new IDBFactory());
+    const store = (await createIndexedDBStore(new IDBFactory())).forAccount(ACCOUNT);
     const first = createPersistentStorage(store, new Map(), options.authToken);
     const before = await downloadHistory({ ...options, fetch: accountFetch(["1004"]), storage: first });
     expect(before.complete).toBe(true);

@@ -43,7 +43,7 @@ paste credentials).
 | Origin | Why |
 | --- | --- |
 | `https://www.bandai-tcg-plus.com/*` | Lets `scripting` and `tabs.query` reach the open Bandai tab to read `userToken`. |
-| `https://api.bandai-tcg-plus.com/*` | Fetches the user's own events, match histories and decklists. |
+| `https://api.bandai-tcg-plus.com/*` | Verifies the signed-in membership number and fetches the user's events, match histories and decklists. |
 
 They are optional so nothing is granted until the user presses the button.
 
@@ -53,8 +53,10 @@ They are optional so nothing is granted until the user presses the button.
   player names and membership numbers as Bandai returns them.
 - Sent to: Bandai's own API only (the requests are the same ones the Bandai
   app makes). Nothing is sent to the developer or any third party.
-- Kept: in the extension's IndexedDB so a stopped download can resume, and
-  deleted by "Delete saved data", by uninstalling, or automatically 30 days
-  after the last download write.
+- Kept: the extension stores each saved run in IndexedDB under the membership
+  number returned by Bandai's profile endpoint. The extension uses only the
+  membership number from the profile response. "Delete saved data" clears the
+  current account's run, uninstalling clears all saved data, and retention
+  cleanup removes runs 30 days after their last write.
 - Not requested: `tabs`, `storage`, `downloads`, `cookies`, `<all_urls>`. The
   extension does not run in private windows.

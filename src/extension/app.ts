@@ -16,7 +16,6 @@ import {
   createPersistentStorage,
   SAVED_RUN_RETENTION_MS,
   summarizeSavedRun,
-  type SavedRunStore,
   type SavedRunSummary,
 } from "./savedRun";
 import {
@@ -27,7 +26,7 @@ import {
   listStatus,
   progressTitle,
 } from "./progress";
-import { findWorkingToken, listTokenTabs, probeToken, readTokenFromTab } from "./token";
+import { findWorkingAccount, listTokenTabs, lookupAccount, readTokenFromTab } from "./token";
 import { buildHistoryZip, ExportBlockedError, zipFileName } from "./zip";
 
 // Catalogs load asynchronously from the packaged JSON files; until then `t`
@@ -72,8 +71,8 @@ let runStartedAt = 0;
 /** Index of the first event this run actually requests (earlier ones were
  * already saved when resuming), so the time estimate ignores skipped events. */
 let baseIndex: number | null = null;
-let store: SavedRunStore | null = null;
-let saved: SavedRunSummary | null = null;
+let database: Awaited<ReturnType<typeof createIndexedDBStore>> | null = null;
+let displayedAccount: string | null = null;
 
 function revokeBlobURL(): void {
   if (!blobURL) return;
@@ -119,34 +118,36 @@ function showError(error: unknown): void {
   statusLine.textContent = error instanceof Error ? error.message : t("unexpectedError");
 }
 
-/**
- * Resolves the token for this run. The token lives only in this call chain: it
- * is never stored, logged, or written into an error message.
- */
-async function acquireToken(): Promise<string | null> {
+/** The token and its verified membership number come from the same session. */
+async function acquireAccount(showStatus: boolean) {
   const tabs = await listTokenTabs();
   if (tabs.length === 0) {
-    statusLine.textContent = t("noTab");
-    const openButton = document.createElement("button");
-    openButton.type = "button";
-    openButton.textContent = t("openSite");
-    openButton.addEventListener("click", () => {
-      window.open(BANDAI_SITE_URL, "_blank", "noopener");
-    });
-    picker.replaceChildren(openButton);
-    picker.hidden = false;
+    if (showStatus) {
+      statusLine.textContent = t("noTab");
+      const openButton = document.createElement("button");
+      openButton.type = "button";
+      openButton.textContent = t("openSite");
+      openButton.addEventListener("click", () => {
+        window.open(BANDAI_SITE_URL, "_blank", "noopener");
+      });
+      picker.replaceChildren(openButton);
+      picker.hidden = false;
+    }
     return null;
   }
 
-  // Several Bandai tabs (accounts, containers): try each one and use the first
-  // whose session Bandai accepts, rather than asking which is the right one.
-  const found = await findWorkingToken(tabs, readTokenFromTab, (token) =>
-    probeToken(token, (url, init) => fetch(url, init), DEFAULT_BASE_URL),
+  const found = await findWorkingAccount(tabs, readTokenFromTab, (token) =>
+    lookupAccount(token, fetch, DEFAULT_BASE_URL),
   );
-  if (found.token !== null) return found.token;
-  statusLine.textContent = t(
-    found.reason === "expired" ? "sessionExpired" : "notSignedIn",
-  );
+  if ("token" in found) return found;
+  if (showStatus) {
+    const messages = {
+      expired: "sessionExpired",
+      "not-signed-in": "notSignedIn",
+      unavailable: "accountUnavailable",
+    } as const;
+    statusLine.textContent = t(messages[found.reason]);
+  }
   return null;
 }
 
@@ -294,10 +295,9 @@ function setBusy(busy: boolean): void {
   deleteSavedButton.disabled = busy;
 }
 
-/** Reads what a previous run left in this browser and shows the options. */
-async function refreshSaved(): Promise<void> {
-  saved = store ? summarizeSavedRun(await store.loadAll()) : null;
+function renderSaved(saved: SavedRunSummary | null): void {
   savedSection.hidden = saved === null;
+  savedInfo.textContent = "";
   startButton.textContent = t(saved ? "startOverButton" : "startButton");
   if (!saved) return;
   const date = eventDate(saved.manifest.generatedAt) ?? "";
@@ -316,29 +316,68 @@ async function refreshSaved(): Promise<void> {
   savedZipButton.hidden = false;
 }
 
-async function start(mode: "new" | "resume"): Promise<void> {
+async function act(action: "new" | "resume" | "export" | "delete"): Promise<void> {
   if (running) return;
   setBusy(true);
-  const resuming = mode === "resume" ? saved : null;
+  const previousAccount = displayedAccount;
   resetForNewRun();
-  runStartedAt = Date.now();
+  renderSaved(null);
+  displayedAccount = null;
 
   try {
-    const token = await acquireToken();
-    if (!token) return;
+    const account = await acquireAccount(true);
+    if (!account) return;
+    const { token, membershipNumber } = account;
+    const store = database?.forAccount(membershipNumber);
+    const saved = store ? summarizeSavedRun(await store.loadAll()) : null;
+    displayedAccount = membershipNumber;
+    renderSaved(saved);
 
-    // Only after the token is in hand is it safe to discard the old run.
-    if (!resuming) await store?.clear();
-    const storage = createPersistentStorage(store, resuming ? resuming.files : new Map(), token);
+    // A button on the previous account's view must never act on another
+    // account's files. Show the newly verified account and let the user retry.
+    if (previousAccount !== membershipNumber && (previousAccount || action !== "new" || saved)) {
+      statusLine.textContent = t("accountChanged");
+      return;
+    }
+
+    if (action === "export") {
+      if (saved && offerZip(saved.files, token)) statusLine.textContent = t("savedZipReady");
+      return;
+    }
+    if (action === "delete") {
+      await store?.clear();
+      resetForNewRun();
+      renderSaved(null);
+      statusLine.textContent = t("savedDeleted");
+      return;
+    }
+
+    const resuming = action === "resume" ? saved : null;
+    if (action === "resume" && !resuming) {
+      statusLine.textContent = t("statusReady");
+      return;
+    }
+    if (!resuming) {
+      await store?.clear();
+      renderSaved(null);
+    }
+    resetForNewRun();
+    runStartedAt = Date.now();
+
+    const storage = createPersistentStorage(store ?? null, resuming?.files, token);
     const result = await downloadHistory({
-      fetch: (request) => fetch(request, { redirect: "error", credentials: "omit" }),
+      fetch: (request) => fetch(request, {
+        redirect: "error",
+        credentials: "omit",
+        cache: "no-store",
+      }),
       storage,
       authToken: token,
       onProgressEvent: handleProgress,
       ...(resuming ? { resumeFrom: resuming.manifest } : {}),
     });
     finishRun(result, storage.files, token);
-    await refreshSaved();
+    renderSaved(store ? summarizeSavedRun(await store.loadAll()) : null);
   } catch (error) {
     showError(error);
   } finally {
@@ -346,52 +385,43 @@ async function start(mode: "new" | "resume"): Promise<void> {
   }
 }
 
-function downloadSaved(): void {
-  if (!saved) return;
-  resetForNewRun();
-  statusLine.textContent = t("savedZipReady");
-  // Saved files were checked for the token when they were written.
-  showSummary(saved.files);
-  offerZip(saved.files, null);
-}
+startButton.addEventListener("click", () => void act("new"));
+resumeButton.addEventListener("click", () => void act("resume"));
+savedZipButton.addEventListener("click", () => void act("export"));
+deleteSavedButton.addEventListener("click", () => void act("delete"));
 
-async function deleteSaved(): Promise<void> {
-  if (running) return;
-  await store?.clear();
-  resetForNewRun();
-  statusLine.textContent = t("savedDeleted");
-  await refreshSaved();
-}
-
-startButton.addEventListener("click", () => {
-  void start("new");
-});
-resumeButton.addEventListener("click", () => {
-  void start("resume");
-});
-savedZipButton.addEventListener("click", downloadSaved);
-deleteSavedButton.addEventListener("click", () => {
-  void deleteSaved();
-});
-
+setBusy(true);
 void (async () => {
-  const page = await initPageI18n();
-  locale = page.locale;
-  t = page.t;
   try {
-    store = await createIndexedDBStore();
-    // Retention: saved personal data does not outlive the retention period.
-    if (await store.purgeExpired(SAVED_RUN_RETENTION_MS)) {
+    const page = await initPageI18n();
+    locale = page.locale;
+    t = page.t;
+    let purged = new Set<string>();
+    try {
+      const store = await createIndexedDBStore();
+      purged = await store.purgeExpired(SAVED_RUN_RETENTION_MS);
+      database = store;
+    } catch {
+      banner.hidden = false;
+      banner.textContent = t("storageUnavailable");
+    }
+    if (!database) return;
+
+    const account = await acquireAccount(false);
+    if (!account) return;
+    const { membershipNumber } = account;
+    const files = await database.forAccount(membershipNumber).loadAll();
+    displayedAccount = membershipNumber;
+    renderSaved(summarizeSavedRun(files));
+    if (purged.has(membershipNumber)) {
       banner.hidden = false;
       banner.textContent = t("savedExpired");
     }
-  } catch {
-    // No local storage: the download still works, it just cannot be resumed.
-    store = null;
-    banner.hidden = false;
-    banner.textContent = t("storageUnavailable");
+  } catch (error) {
+    showError(error);
+  } finally {
+    setBusy(false);
   }
-  await refreshSaved();
 })();
 
 window.addEventListener("pagehide", revokeBlobURL);

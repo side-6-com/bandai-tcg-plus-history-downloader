@@ -55,65 +55,61 @@ export function orderTokenTabs(tabs: readonly TokenTab[]): TokenTab[] {
   return [...tabs.filter((tab) => tab.active), ...tabs.filter((tab) => !tab.active)];
 }
 
-export type TokenProbe = "ok" | "rejected" | "unknown";
+export type AccountLookup =
+  | { membershipNumber: string }
+  | { reason: "expired" | "unavailable" };
 
-/**
- * One cheap authenticated request to learn whether a token is still accepted.
- * Only the HTTP status is looked at; nothing is read from the body or logged.
- * A network error or a server error says nothing about the token, so it is
- * "unknown" and the token is used anyway.
- */
-export async function probeToken(
+export async function lookupAccount(
   token: string,
   fetchImpl: (input: string, init: RequestInit) => Promise<Response>,
   baseUrl: string,
-): Promise<TokenProbe> {
+): Promise<AccountLookup> {
   try {
-    const response = await fetchImpl(
-      `${baseUrl}/api/user/my/event?game_title_id=15&limit=1&offset=0&past_event_display_flg=1&selected_tab=3`,
-      {
-        headers: { "X-Authentication": token, Accept: "application/json" },
-        redirect: "error",
-        credentials: "omit",
-      },
-    );
-    if (response.status === 401 || response.status === 403) return "rejected";
-    return response.ok ? "ok" : "unknown";
+    const response = await fetchImpl(`${baseUrl}/api/user/profile`, {
+      headers: { "X-Authentication": token, Accept: "application/json" },
+      redirect: "error",
+      credentials: "omit",
+      cache: "no-store",
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (response.status === 401 || response.status === 403) return { reason: "expired" };
+    if (response.ok) {
+      const profile = await response.json();
+      const membershipNumber: unknown = profile?.success?.membership_number;
+      if (typeof membershipNumber === "string" && /^\d{1,32}$/.test(membershipNumber)) {
+        return { membershipNumber };
+      }
+    }
   } catch {
-    return "unknown";
+    // Network and parsing failures leave the account unverified.
   }
+  return { reason: "unavailable" };
 }
 
-export type TokenSearch =
-  | { token: string }
-  | { token: null; reason: "not-signed-in" | "expired" };
+export type AccountSearch =
+  | { token: string; membershipNumber: string }
+  | { reason: "not-signed-in" | "expired" | "unavailable" };
 
-/**
- * Tries each tab in order and returns the first token Bandai accepts. A tab
- * with no token, or whose token is rejected, is skipped. When none works, the
- * reason says whether a rejected token was seen (expired) or none was found.
- */
-export async function findWorkingToken(
+/** Selects the first tab whose account can be verified with its own token. */
+export async function findWorkingAccount(
   tabs: readonly TokenTab[],
   readToken: (tabId: number) => Promise<string | null>,
-  probe: (token: string) => Promise<TokenProbe>,
-): Promise<TokenSearch> {
-  let sawRejected = false;
+  lookup: (token: string) => Promise<AccountLookup>,
+): Promise<AccountSearch> {
+  let reason: "not-signed-in" | "expired" | "unavailable" = "not-signed-in";
   for (const tab of orderTokenTabs(tabs)) {
     let token: string | null;
     try {
       token = await readToken(tab.tabId);
     } catch {
-      continue; // tab closed, navigated away, or not scriptable
-    }
-    if (!token) continue;
-    if ((await probe(token)) === "rejected") {
-      sawRejected = true;
       continue;
     }
-    return { token };
+    if (!token) continue;
+    const account = await lookup(token);
+    if ("membershipNumber" in account) return { token, ...account };
+    if (reason !== "unavailable") reason = account.reason;
   }
-  return { token: null, reason: sawRejected ? "expired" : "not-signed-in" };
+  return { reason };
 }
 
 /**

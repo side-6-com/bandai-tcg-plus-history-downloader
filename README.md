@@ -79,11 +79,16 @@ numbers. Nothing is uploaded anywhere. Firefox gives every install its own
 `moz-extension://<uuid>` origin; that per-install origin is a small fingerprint,
 though this extension exposes no web-accessible resources to pages.
 
-Saved downloads are kept in the extension's IndexedDB so a stopped run can be
-resumed. They are deleted by **Delete saved data**, on uninstall, or
-automatically once 30 days pass without a download write (checked when
-`app.html` opens). Store review text, including why `scripting` is needed, is
-in [docs/store-justification.md](docs/store-justification.md).
+Saved downloads are kept in the extension's IndexedDB under the TCG+
+membership number returned by the signed-in Bandai profile. The extension
+uses only the membership number from the profile response. Resume, update,
+export and deletion all verify the current account. A renewed session for
+the same membership number can resume its saved run. **Delete saved data**
+clears the current account's run. Uninstalling removes all saved data, and
+opening the download page purges runs with no writes in the last 30 days.
+Runs from versions before 0.3.0 stay unassigned until the retention cleanup.
+Store review text, including why `scripting` is needed, is in
+[docs/store-justification.md](docs/store-justification.md).
 
 Committed fixtures and the generated API spec are synthetic: the generator
 strips the source spec's captured examples, and

@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  findWorkingToken,
+  findWorkingAccount,
   normalizeToken,
   orderTokenTabs,
-  probeToken,
+  lookupAccount,
   type TokenTab,
 } from "../src/extension/token";
 
@@ -61,88 +61,64 @@ describe("trying tabs in order", () => {
     expect(orderTokenTabs([]).map((x) => x.tabId)).toEqual([]);
   });
 
-  it("skips tabs with no token or a rejected token and uses the first that works", async () => {
-    const tokens: Record<number, string | null> = { 1: null, 2: "rejected-token", 3: "good-token" };
+  it("skips tabs without a verified account and keeps the ID paired with its token", async () => {
+    const tokens: Record<number, string | null> = { 1: null, 2: "rejected", 3: "verified" };
     const asked: number[] = [];
-    const found = await findWorkingToken(
+    const found = await findWorkingAccount(
       [tab(1), tab(2), tab(3)],
       async (id) => {
         asked.push(id);
         return tokens[id];
       },
-      async (token) => (token === "good-token" ? "ok" : "rejected"),
+      async (token) => token === "verified"
+        ? { membershipNumber: "0000000001" }
+        : { reason: "expired" },
     );
-    expect(found).toEqual({ token: "good-token" });
+    expect(found).toEqual({ token: "verified", membershipNumber: "0000000001" });
     expect(asked).toEqual([1, 2, 3]);
   });
 
-  it("stops at the first accepted token", async () => {
-    const asked: number[] = [];
-    const found = await findWorkingToken(
-      [tab(1), tab(2)],
-      async (id) => {
-        asked.push(id);
-        return `token-${id}`;
-      },
-      async () => "ok",
-    );
-    expect(found).toEqual({ token: "token-1" });
-    expect(asked).toEqual([1]);
-  });
-
-  it("uses a token whose check was inconclusive", async () => {
-    const found = await findWorkingToken([tab(1)], async () => "t", async () => "unknown");
-    expect(found).toEqual({ token: "t" });
-  });
-
-  it("reports why nothing worked", async () => {
-    expect(await findWorkingToken([tab(1)], async () => null, async () => "ok")).toEqual({
-      token: null,
-      reason: "not-signed-in",
-    });
-    expect(await findWorkingToken([tab(1)], async () => "t", async () => "rejected")).toEqual({
-      token: null,
+  it("fails closed when an account cannot be verified", async () => {
+    expect(await findWorkingAccount([tab(1)], async () => "t", async () => ({
+      reason: "unavailable",
+    }))).toEqual({ reason: "unavailable" });
+    expect(await findWorkingAccount([tab(1)], async () => "t", async () => ({
       reason: "expired",
-    });
-    // A tab that cannot be scripted counts as having no token.
-    expect(
-      await findWorkingToken(
-        [tab(1)],
-        async () => {
-          throw new Error("no such tab");
-        },
-        async () => "ok",
-      ),
-    ).toEqual({ token: null, reason: "not-signed-in" });
+    }))).toEqual({ reason: "expired" });
+    expect(await findWorkingAccount([tab(1)], async () => null, async () => ({
+      membershipNumber: "0000000001",
+    }))).toEqual({ reason: "not-signed-in" });
   });
 });
 
-describe("probeToken", () => {
+describe("lookupAccount", () => {
   const base = "https://api.example.test";
-  it("maps statuses and blocks credential forwarding through redirects", async () => {
-    const seen: Array<{ url: string; init: RequestInit }> = [];
-    const make = (status: number) => async (url: string, init: RequestInit) => {
-      seen.push({ url, init });
-      return new Response("{}", { status });
-    };
-    expect(await probeToken("tok", make(200), base)).toBe("ok");
-    expect(await probeToken("tok", make(401), base)).toBe("rejected");
-    expect(await probeToken("tok", make(403), base)).toBe("rejected");
-    expect(await probeToken("tok", make(500), base)).toBe("unknown");
-    expect(
-      await probeToken(
-        "tok",
-        async () => {
-          throw new Error("offline");
-        },
-        base,
-      ),
-    ).toBe("unknown");
-    expect(seen[0].url).toContain("/api/user/my/event?");
-    expect(seen[0].init).toMatchObject({
-      headers: { "X-Authentication": "tok", Accept: "application/json" },
-      redirect: "error",
-      credentials: "omit",
-    });
+
+  it("uses the authenticated profile and preserves leading zeroes in the ID", async () => {
+    const result = await lookupAccount("tok", async (url, init) => {
+      expect(url).toBe(`${base}/api/user/profile`);
+      expect(init).toMatchObject({
+        headers: { "X-Authentication": "tok", Accept: "application/json" },
+        redirect: "error",
+        credentials: "omit",
+        cache: "no-store",
+      });
+      return Response.json({ success: { membership_number: "0000000001", player_name: "Fixture" } });
+    }, base);
+    expect(result).toEqual({ membershipNumber: "0000000001" });
+  });
+
+  it("rejects absent or malformed IDs and handles HTTP and network failures", async () => {
+    for (const value of [null, 123, "", " 0001", "0001/a"]) {
+      expect(await lookupAccount("tok", async () =>
+        Response.json({ success: { membership_number: value } }), base))
+        .toEqual({ reason: "unavailable" });
+    }
+    expect(await lookupAccount("tok", async () => new Response("{}", { status: 403 }), base))
+      .toEqual({ reason: "expired" });
+    expect(await lookupAccount("tok", async () => new Response("not JSON"), base))
+      .toEqual({ reason: "unavailable" });
+    expect(await lookupAccount("tok", async () => { throw new Error("offline"); }, base))
+      .toEqual({ reason: "unavailable" });
   });
 });
