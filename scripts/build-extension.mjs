@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Builds the unpacked Chrome and Firefox extensions and their zip artifacts.
+// Builds the unpacked browser extensions and their zip artifacts.
 //
 // Every first-party TypeScript module is emitted by tsc as its own readable
 // .js file (one dist file per source file, comments kept); the build then
@@ -26,6 +26,13 @@ const srcDir = resolve(root, "src");
 const sourceDir = resolve(root, "src/extension");
 const distDir = resolve(root, "dist");
 const artifactsDir = resolve(root, "web-artifacts");
+const browserTargets = {
+  chrome: "chrome128",
+  firefox: "firefox128",
+  edge: "edge128",
+  opera: "chrome128",
+  safari: "safari17.4",
+};
 const staticFiles = [
   "popup.html",
   "app.html",
@@ -43,7 +50,7 @@ const thirdParty = new Set(["openapi-fetch", "fflate"]);
 
 const runFile = promisify(execFile);
 
-/** Reads HEAD once so both browser artifacts describe the same checkout. */
+/** Reads HEAD once so all browser artifacts describe the same checkout. */
 async function buildProvenance() {
   const git = (args) =>
     runFile("git", args, { cwd: root }).then(({ stdout }) => stdout.trim());
@@ -231,7 +238,7 @@ async function buildBrowser(browser, version, buildManifest, provenance) {
   const outDir = join(distDir, browser);
   await rm(outDir, { recursive: true, force: true });
   await mkdir(outDir, { recursive: true });
-  const target = browser === "chrome" ? "chrome128" : "firefox128";
+  const target = browserTargets[browser];
 
   // Third-party libraries keep their own bundled, clearly separated files.
   await build({
@@ -287,7 +294,7 @@ async function main() {
   const buildManifest = await loadManifestBuilder();
   await mkdir(artifactsDir, { recursive: true });
 
-  for (const browser of ["chrome", "firefox"]) {
+  for (const browser of Object.keys(browserTargets)) {
     const result = await buildBrowser(browser, pkg.version, buildManifest, provenance);
     console.log(
       `${browser}: ${result.outDir} (${result.files} files) → web-artifacts/${result.zipName} → web-artifacts/${result.latest} (${result.bytes} bytes)`,

@@ -1,6 +1,6 @@
 import baseManifest from "./manifest.base.json";
 
-export type ExtensionBrowser = "chrome" | "firefox";
+export type ExtensionBrowser = "chrome" | "firefox" | "edge" | "opera" | "safari";
 
 export const GECKO_EXTENSION_ID = "bandai-tcg-history-downloader@side-6.com";
 export const GECKO_MIN_VERSION = "128.0";
@@ -30,8 +30,8 @@ export interface ExtensionManifest {
 }
 
 /**
- * Builds the per-browser manifest from the shared base. Chrome must not see a
- * `browser_specific_settings` key at all, so it is only added for Firefox.
+ * Builds the per-browser manifest from the shared base, adding Gecko settings
+ * only for Firefox.
  */
 export function buildManifest(
   browser: ExtensionBrowser,

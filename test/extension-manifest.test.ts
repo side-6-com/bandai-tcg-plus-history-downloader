@@ -12,19 +12,22 @@ const EXPECTED_HOSTS = [
 ];
 
 describe("buildManifest", () => {
-  it("builds a Chrome MV3 manifest with exactly the required permissions", () => {
-    const manifest = buildManifest("chrome", "1.2.3");
+  it.each(["chrome", "edge", "opera", "safari"] as const)(
+    "builds a %s MV3 manifest with exactly the required permissions",
+    (browser) => {
+      const manifest = buildManifest(browser, "1.2.3");
 
-    expect(manifest.manifest_version).toBe(3);
-    expect(manifest.version).toBe("1.2.3");
-    expect(manifest.permissions).toEqual(["scripting"]);
-    expect(manifest.optional_host_permissions).toEqual(EXPECTED_HOSTS);
-    expect(manifest.incognito).toBe("not_allowed");
-    expect(manifest.action.default_popup).toBe("popup.html");
-    expect(manifest).not.toHaveProperty("web_accessible_resources");
-    expect(manifest).not.toHaveProperty("content_security_policy");
-    expect(manifest).not.toHaveProperty("browser_specific_settings");
-  });
+      expect(manifest.manifest_version).toBe(3);
+      expect(manifest.version).toBe("1.2.3");
+      expect(manifest.permissions).toEqual(["scripting"]);
+      expect(manifest.optional_host_permissions).toEqual(EXPECTED_HOSTS);
+      expect(manifest.incognito).toBe("not_allowed");
+      expect(manifest.action.default_popup).toBe("popup.html");
+      expect(manifest).not.toHaveProperty("web_accessible_resources");
+      expect(manifest).not.toHaveProperty("content_security_policy");
+      expect(manifest).not.toHaveProperty("browser_specific_settings");
+    },
+  );
 
   it("adds the gecko settings only for Firefox", () => {
     const manifest = buildManifest("firefox", "1.2.3");

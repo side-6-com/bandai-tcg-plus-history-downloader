@@ -3,7 +3,7 @@
 Downloads the signed-in player's Bandai TCG+ my-events, event details, match
 histories and registered decklists into a local, versioned directory. The
 browser-compatible core lives in `src/core/` and takes an injected `fetch` and a
-storage interface; the Node CLI (`src/node/`) and the Chrome/Firefox extension
+storage interface; the Node CLI (`src/node/`) and the browser extension
 are thin adapters.
 
 - [docs/cli.md](docs/cli.md) — Node CLI, flags and generated API types
@@ -21,7 +21,7 @@ never make a live Bandai request.
 The download is personal data and includes opponents' names and membership
 numbers. Do not commit it or share it.
 
-## Chrome / Firefox extension
+## Browser extension
 
 The Manifest V3 extension runs the same core in an extension tab and gives you a
 zip with the CLI layout (`manifest.json` + `generations/<gen>/raw/**`, including
@@ -29,11 +29,11 @@ zip with the CLI layout (`manifest.json` + `generations/<gen>/raw/**`, including
 
 ```sh
 pnpm install
-pnpm build:extension   # dist/{chrome,firefox}/ and web-artifacts/*.zip
+pnpm build:extension   # dist/{chrome,firefox,edge,opera,safari}/ and web-artifacts/*.zip
 pnpm lint:extension    # web-ext lint -s dist/firefox
 ```
 
-Build from a Git checkout with a valid HEAD. Both browser builds include the
+Build from a Git checkout with a valid HEAD. All browser builds include the
 full commit SHA, commit date, and tracked working tree status in
 `extension/build-info.json`. ZIP files are named
 `bandai-tcg-history-<browser>-<version>-<sha>.zip` and the extension UI displays
@@ -53,6 +53,26 @@ JSON and are fetched at runtime.
   Temporary Add-on…**, and select `dist/firefox/manifest.json`. The generated
   zip is unsigned; installing it permanently needs a signed build (or Firefox
   Developer Edition/Nightly with signature checks disabled).
+- **Microsoft Edge:** open `edge://extensions`, enable Developer mode, choose
+  **Load unpacked**, and select `dist/edge/`.
+  [Microsoft's sideloading guide](https://learn.microsoft.com/en-us/microsoft-edge/extensions/getting-started/extension-sideloading)
+- **Opera:** open `opera:extensions`, enable Developer mode, choose
+  **Load Unpacked Extension**, and select `dist/opera/`.
+  [Opera's testing guide](https://help.opera.com/en/extensions/testing/)
+- **Safari 17.4 or later on macOS:** use **Add Temporary Extension** in Safari's
+  developer settings if available, and select `dist/safari/`. To create a
+  containing app, run the command below on macOS with Xcode, then build and run
+  the generated macOS scheme and enable the extension in Safari settings.
+  [Apple's testing guide](https://developer.apple.com/documentation/safariservices/running-your-safari-web-extension)
+  [Apple's packaging guide](https://developer.apple.com/documentation/safariservices/packaging-a-web-extension-for-safari)
+
+  ```sh
+  xcrun safari-web-extension-packager --macos-only --copy-resources dist/safari
+  ```
+
+  Older Xcode releases name the tool `safari-web-extension-converter`. The
+  Safari ZIP contains the WebExtension files for packaging. App Store
+  distribution requires Apple signing and submission.
 
 Click the toolbar button and then **Download my history**. The popup requests
 access to exactly two origins:
@@ -64,9 +84,9 @@ access to exactly two origins:
 The request is raised from the click itself (Firefox drops the user gesture
 after an await), and only after it is granted does the popup open `app.html` in
 a new tab. That tab keeps running if the popup closes. The extension declares
-only the `scripting` permission and no background script: it does not request
-`tabs`, `downloads`, `storage`, `<all_urls>`, and does not run in private
-windows.
+only the `scripting` permission, has no background script, and declares
+`incognito: "not_allowed"`. Safari controls private browsing access in its
+extension settings. Leave **Allow in Private Browsing** off.
 
 The token is read with `scripting.executeScript` in the tab's isolated world
 (never the main world) and is held in a local variable for one run. It is not
