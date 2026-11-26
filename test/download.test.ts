@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { downloadHistory } from "../src/core/download";
-import { DEFAULT_GAME_TITLE_IDS } from "../src/core/types";
 import type { DownloadProgress, FetchLike, HistoryStorage } from "../src/core/types";
 
 const fixtures = join(import.meta.dirname, "fixtures");
@@ -37,6 +36,15 @@ function fixtureFetch(calls: Request[] = []): FetchLike {
     if (url.pathname === "/api/user/my/event") {
       const game = url.searchParams.get("game_title_id");
       const page = url.searchParams.get("offset") === "0" ? "page-0" : null;
+      if (page && game === null) {
+        // Unfiltered list: the two games' fixtures as one response.
+        const events = ["15", "16"].flatMap(
+          (id) => JSON.parse(fixture(`raw/my-events/game-${id}/page-0.json`)).success.events,
+        );
+        return jsonResponse(
+          JSON.stringify({ success: { code: 200, events, total: events.length } }),
+        );
+      }
       const path = `raw/my-events/game-${game}/${page}.json`;
       if (page && existsSync(join(fixtures, path))) return jsonResponse(fixture(path));
       // Games without a committed fixture have no events for this account.
@@ -69,7 +77,7 @@ const baseOptions = {
 };
 
 describe("downloadHistory", () => {
-  it("downloads every game title by default, dedupes events, and preserves raw responses", async () => {
+  it("downloads every game by default with one unfiltered list, and preserves raw responses", async () => {
     const calls: Request[] = [];
     const storage = new MemoryStorage();
     const result = await downloadHistory({
@@ -82,8 +90,12 @@ describe("downloadHistory", () => {
     expect(result.fatalError).toBeUndefined();
     expect(result.manifest.schemaVersion).toBe(2);
     expect(result.manifest.generation).toBe("fixture-run");
-    expect(result.manifest.config.gameTitleIDs).toEqual(DEFAULT_GAME_TITLE_IDS.map(String));
-    expect(result.manifest.listPages).toHaveLength(DEFAULT_GAME_TITLE_IDS.length);
+    expect(result.manifest.config.gameTitleIDs).toEqual([]);
+    expect(result.manifest.listPages).toHaveLength(1);
+    expect(result.manifest.listPages[0]).toMatchObject({
+      gameTitleID: "",
+      raw: "generations/fixture-run/raw/my-events/all/page-0.json",
+    });
     expect(result.manifest.counts).toMatchObject({
       events: 4,
       detailsComplete: 4,
@@ -96,17 +108,18 @@ describe("downloadHistory", () => {
       "1003",
       "1004",
     ]);
+    // The unfiltered list still tells which game each event belongs to.
     expect(result.manifest.events[0].listGameTitleIDs).toEqual(["15"]);
     expect(result.manifest.events[1].listGameTitleIDs).toEqual(["16"]);
 
-    // The list query is run once per game title and carries the required
+    // The default list request omits game_title_id and carries the required
     // past-event and selected-tab flags.
     const listRequests = calls.filter(
       (call) => new URL(call.url).pathname === "/api/user/my/event",
     );
-    expect(listRequests.map((call) => new URL(call.url).searchParams.get("game_title_id")))
-      .toEqual(DEFAULT_GAME_TITLE_IDS.map(String));
+    expect(listRequests).toHaveLength(1);
     const listURL = new URL(listRequests[0].url);
+    expect(listURL.searchParams.has("game_title_id")).toBe(false);
     expect(listURL.searchParams.get("selected_tab")).toBe("3");
     expect(listURL.searchParams.get("past_event_display_flg")).toBe("1");
     expect(listURL.searchParams.get("limit")).toBe("100");
@@ -188,6 +201,7 @@ describe("downloadHistory", () => {
     const listURL = new URL(
       calls.find((call) => new URL(call.url).pathname === "/api/user/my/event")!.url,
     );
+    expect(listURL.searchParams.get("game_title_id")).toBe("16");
     expect(listURL.searchParams.get("selected_tab")).toBe("5");
     expect(listURL.searchParams.get("past_event_display_flg")).toBe("0");
   });
@@ -543,14 +557,6 @@ describe("downloadHistory", () => {
 });
 
 describe("generated contract", () => {
-  it("defaults to every game title id the API accepts", () => {
-    const spec = JSON.parse(fixture("../../src/core/generated/bandai-api.openapi.json"));
-    const maximum = spec.components.parameters.gameTitleIDParam.schema.maximum;
-    expect(DEFAULT_GAME_TITLE_IDS).toEqual(
-      Array.from({ length: maximum }, (_, index) => index + 1),
-    );
-  });
-
   it("keeps only the history and deck endpoints and their reachable schemas", () => {
     const spec = JSON.parse(fixture("../../src/core/generated/bandai-api.openapi.json"));
     expect(Object.keys(spec.paths)).toEqual([

@@ -8,10 +8,11 @@ the Go reader in side-6 (`apps/go-backend/parser/bandaihistory`).
   manifest.json
   generations/<generation>/
     raw/
-      my-events/game-<id>/page-<n>.json
+      my-events/all/page-<n>.json        (default: no game_title_id filter)
+      my-events/game-<id>/page-<n>.json  (when --game-id filters the run)
       my-event-details/<eventID>.json
       event-history/<eventID>.json
-      event-decks/<eventID>.json      (only for events with a registered deck)
+      event-decks/<eventID>.json         (only for events with a registered deck)
 ```
 
 Every response body is stored in full and byte-for-byte as received. Each run
@@ -24,8 +25,17 @@ arrive, and written a final time at the end. An interrupted run therefore
 leaves an incomplete manifest, never an old complete manifest mixed with new
 raw files.
 
+By default the event list is unfiltered: the request omits `game_title_id`,
+so one paginated list covers every game and is saved under `my-events/all/`.
+Its `config.gameTitleIDs` is `[]` and each `listPages` entry has an empty
+`gameTitleID`. When the run is filtered with `--game-id`, one list is requested
+per game, saved under `my-events/game-<id>/`, and `config.gameTitleIDs` holds the
+requested ids in ascending order.
+
 Events are deduplicated by ID across game lists, so a single run has no
-duplicate matches. Older generations may remain on disk; they are unreferenced
+duplicate matches; `listGameTitleIDs` merges the games an event appeared under
+(from the record's `game_title_id`, falling back to the queried id). Older
+generations may remain on disk; they are unreferenced
 by the current manifest and are not read. `manifest.json` (schema version 2)
 records the generation, source base URL, the four endpoint paths, the generated
 TypeScript spec hash, the effective download configuration, each raw

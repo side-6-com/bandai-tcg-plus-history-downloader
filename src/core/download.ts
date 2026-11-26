@@ -122,6 +122,20 @@ function listEvents(payload: unknown): {
   return { events, total: totalOf(success.total) };
 }
 
+/**
+ * The game_title_id carried by a list record. The response uses a numeric
+ * string; the number form is accepted too. Unfiltered list queries rely on it
+ * to tell which game each event belongs to.
+ */
+function eventGameTitleID(record: Record<string, unknown>): string | null {
+  const value = record.game_title_id;
+  if (typeof value === "number" && Number.isSafeInteger(value) && value > 0) {
+    return String(value);
+  }
+  if (typeof value === "string" && /^[1-9]\d*$/.test(value)) return value;
+  return null;
+}
+
 function failureMessage(error: unknown): string {
   if (error instanceof BandaiRequestError && error.status) {
     return `${error.message} (HTTP ${error.status})`;
@@ -213,7 +227,15 @@ export async function downloadHistory(options: DownloadOptions): Promise<Downloa
       return left - right || a.eventID.localeCompare(b.eventID);
     });
 
-  const gameIDs = [...config.gameTitleIDs].sort((a, b) => a - b);
+  // A null filter sends no game_title_id, so one paginated list covers every
+  // game. Explicit ids are queried and paginated one game at a time; events
+  // seen in more than one list are deduplicated by id below.
+  const gameIDs: Array<number | null> =
+    config.gameTitleIDs === null
+      ? [null]
+      : [...config.gameTitleIDs].sort((a, b) => a - b);
+  const gameLabel = (gameTitleID: number | null): string =>
+    gameTitleID === null ? "all games" : `game ${gameTitleID}`;
 
   // The manifest is the only pointer into a run's artifacts. Write an
   // incomplete manifest before the first request, then atomically republish it
@@ -231,7 +253,7 @@ export async function downloadHistory(options: DownloadOptions): Promise<Downloa
       apiSpecHash: BANDAI_API_SPEC_META.sourceHash,
     },
     config: {
-      gameTitleIDs: gameIDs.map(String),
+      gameTitleIDs: gameIDs.flatMap((id) => (id === null ? [] : [String(id)])),
       selectedTab: config.selectedTab,
       pastEventDisplayFlag: config.pastEventDisplayFlag,
       pageLimit: config.pageLimit,
@@ -287,11 +309,11 @@ export async function downloadHistory(options: DownloadOptions): Promise<Downloa
     for (;;) {
       if (pageIndex >= config.maxPages) {
         fatalError = new PaginationStalledError(
-          `my-event list for game ${gameTitleID} exceeded ${config.maxPages} pages`,
+          `my-event list for ${gameLabel(gameTitleID)} exceeded ${config.maxPages} pages`,
         );
         recordFailure({
           scope: "lists",
-          gameTitleID: String(gameTitleID),
+          ...(gameTitleID === null ? {} : { gameTitleID: String(gameTitleID) }),
           message: fatalError.message,
         });
         break pageLoop;
@@ -299,7 +321,7 @@ export async function downloadHistory(options: DownloadOptions): Promise<Downloa
 
       let response: RawHttpResponse;
       progress(
-        `Fetching event list for game ${gameTitleID}, page ${pageIndex + 1} (offset ${offset})...`,
+        `Fetching event list for ${gameLabel(gameTitleID)}, page ${pageIndex + 1} (offset ${offset})...`,
       );
       emit({
         phase: "lists",
@@ -313,16 +335,17 @@ export async function downloadHistory(options: DownloadOptions): Promise<Downloa
         fatalError = error instanceof Error ? error : new Error(String(error));
         recordFailure({
           scope: "lists",
-          gameTitleID: String(gameTitleID),
+          ...(gameTitleID === null ? {} : { gameTitleID: String(gameTitleID) }),
           message: failureMessage(error),
         });
         break pageLoop;
       }
 
-      const rawPath = `${generationRoot}/raw/my-events/game-${gameTitleID}/page-${pageIndex}.json`;
+      const listFolder = gameTitleID === null ? "all" : `game-${gameTitleID}`;
+      const rawPath = `${generationRoot}/raw/my-events/${listFolder}/page-${pageIndex}.json`;
       await options.storage.writeText(rawPath, formatResponse(response));
       listPages.push({
-        gameTitleID: String(gameTitleID),
+        gameTitleID: gameTitleID === null ? "" : String(gameTitleID),
         offset,
         limit: config.pageLimit,
         raw: rawPath,
@@ -337,7 +360,7 @@ export async function downloadHistory(options: DownloadOptions): Promise<Downloa
         fatalError = error instanceof Error ? error : new Error(String(error));
         recordFailure({
           scope: "lists",
-          gameTitleID: String(gameTitleID),
+          ...(gameTitleID === null ? {} : { gameTitleID: String(gameTitleID) }),
           message: failureMessage(error),
         });
         await writeManifest(false);
@@ -347,19 +370,19 @@ export async function downloadHistory(options: DownloadOptions): Promise<Downloa
       if (parsed.total !== null) total = parsed.total;
       const totalPages = total === null ? null : Math.ceil(total / config.pageLimit);
       progress(
-        `Downloaded event-list page ${pageIndex + 1}${totalPages === null ? " (total pages unknown)" : ` of ${totalPages}`} for game ${gameTitleID}: ${parsed.events.length} events.`,
+        `Downloaded event-list page ${pageIndex + 1}${totalPages === null ? " (total pages unknown)" : ` of ${totalPages}`} for ${gameLabel(gameTitleID)}: ${parsed.events.length} events.`,
       );
 
       if (parsed.events.length === 0) {
         if (total === null || offset < total) {
           fatalError = new PaginationStalledError(
-            `my-event list for game ${gameTitleID} returned an empty page at offset ${offset}${
+            `my-event list for ${gameLabel(gameTitleID)} returned an empty page at offset ${offset}${
               total === null ? "" : ` of ${total}`
             }`,
           );
           recordFailure({
             scope: "lists",
-            gameTitleID: String(gameTitleID),
+            ...(gameTitleID === null ? {} : { gameTitleID: String(gameTitleID) }),
             message: fatalError.message,
           });
           await writeManifest(false);
@@ -376,7 +399,7 @@ export async function downloadHistory(options: DownloadOptions): Promise<Downloa
         if (!id) {
           recordFailure({
             scope: "lists",
-            gameTitleID: String(gameTitleID),
+            ...(gameTitleID === null ? {} : { gameTitleID: String(gameTitleID) }),
             message: "my-event list returned an event without a usable id",
           });
           continue;
@@ -393,10 +416,18 @@ export async function downloadHistory(options: DownloadOptions): Promise<Downloa
           });
         }
         pageIds.push(id);
+        // The record names its own game; the queried id is only a fallback for
+        // responses that omit game_title_id.
+        const recordGameTitleID = record ? eventGameTitleID(record) : null;
+        const listedGameTitleID =
+          recordGameTitleID ?? (gameTitleID === null ? null : String(gameTitleID));
         const existing = events.get(id);
         if (existing) {
-          if (!existing.listGameTitleIDs.includes(String(gameTitleID))) {
-            existing.listGameTitleIDs.push(String(gameTitleID));
+          if (
+            listedGameTitleID !== null &&
+            !existing.listGameTitleIDs.includes(listedGameTitleID)
+          ) {
+            existing.listGameTitleIDs.push(listedGameTitleID);
             existing.listGameTitleIDs.sort();
           }
         } else {
@@ -406,7 +437,7 @@ export async function downloadHistory(options: DownloadOptions): Promise<Downloa
             Number.isFinite(Date.parse(record.start_datetime))
               ? { startAt: record.start_datetime }
               : {}),
-            listGameTitleIDs: [String(gameTitleID)],
+            listGameTitleIDs: listedGameTitleID === null ? [] : [listedGameTitleID],
             detailRaw: `${generationRoot}/raw/my-event-details/${id}.json`,
             historyRaw: `${generationRoot}/raw/event-history/${id}.json`,
             detailComplete: false,
@@ -425,18 +456,18 @@ export async function downloadHistory(options: DownloadOptions): Promise<Downloa
       if (total === null && parsed.events.length < config.pageLimit) break;
 
       // A server that ignores the offset returns the same page again. Events
-      // already known (earlier game, or a resumed run) are normal, so only a
+      // already known (another game, or a resumed run) are normal, so only a
       // page identical to the previous one counts as stalled.
       const pageKey = pageIds.join(",");
       const repeated = pageKey === previousPageKey;
       previousPageKey = pageKey;
       if (repeated && total !== null && offset < total) {
         fatalError = new PaginationStalledError(
-          `my-event list for game ${gameTitleID} stopped advancing at offset ${offset} of ${total}`,
+          `my-event list for ${gameLabel(gameTitleID)} stopped advancing at offset ${offset} of ${total}`,
         );
         recordFailure({
           scope: "lists",
-          gameTitleID: String(gameTitleID),
+          ...(gameTitleID === null ? {} : { gameTitleID: String(gameTitleID) }),
           message: fatalError.message,
         });
         break pageLoop;

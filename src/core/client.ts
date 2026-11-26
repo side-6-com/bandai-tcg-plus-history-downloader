@@ -46,7 +46,7 @@ interface RequestState {
 }
 
 type MyEventListQuery = {
-  game_title_id: number;
+  game_title_id?: number;
   limit: number;
   offset: number;
   past_event_display_flg: PastEventDisplayFlag;
@@ -105,11 +105,11 @@ export class BandaiApiClient {
   }
 
   listMyEvents(
-    gameTitleID: number,
+    gameTitleID: number | null,
     offset: number,
   ): Promise<RawHttpResponse> {
     const query: MyEventListQuery = {
-      game_title_id: gameTitleID,
+      ...(gameTitleID === null ? {} : { game_title_id: gameTitleID }),
       limit: this.config.pageLimit,
       offset,
       past_event_display_flg: this.config.pastEventDisplayFlag,

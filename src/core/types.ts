@@ -1,14 +1,4 @@
 export const DEFAULT_BASE_URL = "https://api.bandai-tcg-plus.com";
-/**
- * Every game_title_id the committed spec accepts. `gameTitleIDParam` caps the
- * value at 18 and each game title (One Piece, Digimon, Gundam, ...) uses an id
- * in that range, so querying all of them downloads the player's whole history
- * regardless of which games they play. Pass `gameTitleIDs` to narrow it.
- */
-export const DEFAULT_GAME_TITLE_IDS: readonly number[] = Array.from(
-  { length: 18 },
-  (_, index) => index + 1,
-);
 export const DEFAULT_SELECTED_TAB = 3;
 export const DEFAULT_PAST_EVENT_DISPLAY_FLAG = "1";
 export const DEFAULT_PAGE_LIMIT = 100;
@@ -29,7 +19,11 @@ export type PastEventDisplayFlag = "0" | "1";
 
 export interface ImporterConfig {
   baseUrl: string;
-  gameTitleIDs: number[];
+  /**
+   * Explicit game_title_id filter. `null` (the default) sends no game_title_id,
+   * so the API returns every game's events for this account in one list.
+   */
+  gameTitleIDs: number[] | null;
   selectedTab: number;
   pastEventDisplayFlag: PastEventDisplayFlag;
   pageLimit: number;
@@ -49,15 +43,18 @@ export interface ConfigOverrides extends Partial<
 }
 
 export function resolveConfig(overrides: ConfigOverrides = {}): ImporterConfig {
-  const gameTitleIDs = [
-    ...new Set(overrides.gameTitleIDs ?? DEFAULT_GAME_TITLE_IDS),
-  ];
-  if (gameTitleIDs.length === 0) {
-    throw new Error("at least one game title id is required");
-  }
-  for (const id of gameTitleIDs) {
-    if (!Number.isInteger(id) || id <= 0) {
-      throw new Error(`invalid game title id: ${id}`);
+  const gameTitleIDs =
+    overrides.gameTitleIDs === undefined
+      ? null
+      : [...new Set(overrides.gameTitleIDs)];
+  if (gameTitleIDs !== null) {
+    if (gameTitleIDs.length === 0) {
+      throw new Error("at least one game title id is required when filtering");
+    }
+    for (const id of gameTitleIDs) {
+      if (!Number.isInteger(id) || id <= 0) {
+        throw new Error(`invalid game title id: ${id}`);
+      }
     }
   }
   if (!Number.isInteger(overrides.selectedTab ?? DEFAULT_SELECTED_TAB)) {
@@ -137,7 +134,8 @@ export interface DownloadOptions {
 export type DownloadProgress =
   | {
       phase: "lists";
-      gameTitleID: number;
+      /** null when the list is not filtered by game title. */
+      gameTitleID: number | null;
       /** 1-based page number being fetched. */
       page: number;
       totalPages?: number;
@@ -175,6 +173,7 @@ export interface FetchFailure {
 }
 
 export interface ManifestListPage {
+  /** Empty when the page came from an unfiltered (all-games) list. */
   gameTitleID: string;
   offset: number;
   limit: number;
@@ -219,6 +218,7 @@ export interface HistoryManifest {
     apiSpecHash: string | null;
   };
   config: {
+    /** Empty when every game was requested (no game_title_id filter). */
     gameTitleIDs: string[];
     selectedTab: number;
     pastEventDisplayFlag: PastEventDisplayFlag;
