@@ -74,7 +74,6 @@ let baseIndex: number | null = null;
 let database: Awaited<ReturnType<typeof createIndexedDBStore>> | null = null;
 let displayedAccount: string | null = null;
 let refreshOnIdle = false;
-let downloading = false;
 
 function revokeBlobURL(): void {
   if (!blobURL) return;
@@ -364,8 +363,6 @@ async function act(action: "new" | "resume" | "export" | "delete"): Promise<void
     }
     resetForNewRun();
     runStartedAt = Date.now();
-    downloading = true;
-    document.body.classList.remove("checking-account");
 
     const storage = createPersistentStorage(store ?? null, resuming?.files, token);
     const result = await downloadHistory({
@@ -384,39 +381,34 @@ async function act(action: "new" | "resume" | "export" | "delete"): Promise<void
   } catch (error) {
     showError(error);
   } finally {
-    downloading = false;
     setBusy(false);
   }
 }
 
 async function refreshAccountView(): Promise<void> {
   refreshOnIdle = true;
-  if (!downloading) document.body.classList.add("checking-account");
   if (running) return;
 
   refreshOnIdle = false;
   setBusy(true);
   try {
     const account = await acquireAccount(false);
-    const membershipNumber = account?.membershipNumber ?? null;
+    if (!account) return;
+    const { membershipNumber } = account;
     if (membershipNumber === displayedAccount) return;
 
     resetForNewRun();
     renderSaved(null);
     displayedAccount = null;
     statusLine.textContent = t("statusReady");
-    if (membershipNumber && database) {
+    if (database) {
       const files = await database.forAccount(membershipNumber).loadAll();
       renderSaved(summarizeSavedRun(files));
     }
     displayedAccount = membershipNumber;
   } catch {
-    resetForNewRun();
-    renderSaved(null);
-    displayedAccount = null;
     statusLine.textContent = t("accountUnavailable");
   } finally {
-    if (!refreshOnIdle) document.body.classList.remove("checking-account");
     setBusy(false);
   }
 }

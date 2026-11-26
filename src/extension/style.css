@@ -246,8 +246,3 @@ details.privacy ul {
 #picker button {
   text-align: left;
 }
-
-/* Keep the previous account's data hidden until its session is rechecked. */
-.checking-account :is(#start, #saved, .progress-block, #summary, #failure-details, #download, #banner) {
-  visibility: hidden;
-}
