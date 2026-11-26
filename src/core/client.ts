@@ -41,6 +41,14 @@ export class PaginationStalledError extends Error {
   }
 }
 
+/** The caller aborted the run; not a failure of the API or the account. */
+export class DownloadCancelledError extends Error {
+  constructor(message = "download stopped") {
+    super(message);
+    this.name = "DownloadCancelledError";
+  }
+}
+
 interface RequestState {
   lastRequestAt: number;
 }
@@ -75,9 +83,10 @@ export class BandaiApiClient {
     private readonly config: ImporterConfig,
     fetchImpl: FetchLike,
     authToken: string,
-    private readonly sleep: Sleep,
+    private readonly sleepImpl: Sleep,
     private readonly now: () => number,
     userAgent?: string,
+    private readonly signal?: AbortSignal,
   ) {
     if (!authToken) {
       throw new Error("an X-Authentication token is required");
@@ -164,11 +173,17 @@ export class BandaiApiClient {
     let lastError: unknown;
 
     for (let attempt = 1; attempt <= this.config.maxAttempts; attempt++) {
+      this.throwIfCancelled();
       await this.waitForSlot();
+      this.throwIfCancelled();
       this.state.lastRequestAt = this.now();
 
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), this.config.timeoutMs);
+      // A caller abort cancels the request in flight instead of waiting for
+      // the timeout; the caller's signal itself is never touched.
+      const onAbort = () => controller.abort();
+      this.signal?.addEventListener("abort", onAbort, { once: true });
       let response: Response;
       let text: string;
 
@@ -178,6 +193,7 @@ export class BandaiApiClient {
         text = this.rawTexts.get(response) ?? result.data ?? "";
       } catch (error) {
         lastError = error;
+        if (this.signal?.aborted) throw new DownloadCancelledError();
         if (attempt < this.config.maxAttempts) {
           await this.sleep(this.retryDelay(null));
           continue;
@@ -188,7 +204,12 @@ export class BandaiApiClient {
         );
       } finally {
         clearTimeout(timer);
+        this.signal?.removeEventListener("abort", onAbort);
       }
+
+      // Some fetch implementations still resolve after an abort; never treat
+      // that late response as a completed request.
+      this.throwIfCancelled();
 
       if (response.status === 401 || response.status === 403) {
         // Credentials are not retried and stop the run. The body is not
@@ -239,6 +260,34 @@ export class BandaiApiClient {
       retryable: true,
       scope: label,
       cause: lastError,
+    });
+  }
+
+  private throwIfCancelled(): void {
+    if (this.signal?.aborted) throw new DownloadCancelledError();
+  }
+
+  /**
+   * The injected sleep, cut short when the caller aborts. Rate-limit and
+   * Retry-After waits can be long, so a stop must not sit through them.
+   */
+  private sleep(ms: number): Promise<void> {
+    const signal = this.signal;
+    if (!signal) return this.sleepImpl(ms);
+    if (signal.aborted) return Promise.reject(new DownloadCancelledError());
+    return new Promise((resolve, reject) => {
+      const onAbort = () => reject(new DownloadCancelledError());
+      signal.addEventListener("abort", onAbort, { once: true });
+      this.sleepImpl(ms).then(
+        () => {
+          signal.removeEventListener("abort", onAbort);
+          resolve();
+        },
+        (error) => {
+          signal.removeEventListener("abort", onAbort);
+          reject(error);
+        },
+      );
     });
   }
 

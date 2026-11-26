@@ -92,6 +92,9 @@ only the `scripting` permission, has no background script, and declares
 `incognito: "not_allowed"`. Safari controls private browsing access in its
 extension settings. Leave **Allow in Private Browsing** off.
 
+While a download runs, **Stop download** halts it immediately and keeps the
+partial run, so it can be resumed later without re-fetching completed events.
+
 The token is read with `scripting.executeScript` in the tab's isolated world
 (never the main world) and is held in a local variable for one run. It is not
 stored, logged, or written to the zip. Every exported file is checked for the

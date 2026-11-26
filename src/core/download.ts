@@ -1,6 +1,7 @@
 import {
   BandaiApiClient,
   BandaiRequestError,
+  DownloadCancelledError,
   PaginationStalledError,
   errorMessage,
 } from "./client";
@@ -161,6 +162,7 @@ export async function downloadHistory(options: DownloadOptions): Promise<Downloa
     sleep,
     now,
     options.userAgent,
+    options.signal,
   );
 
   const resumeFrom = options.resumeFrom;
@@ -199,6 +201,14 @@ export async function downloadHistory(options: DownloadOptions): Promise<Downloa
     });
   }
   let fatalError: Error | undefined;
+
+  // A user stop is a clean halt, not a failed request: it keeps the partial
+  // manifest (so the run can be resumed) and records no failure.
+  const cancelIfAborted = (): boolean => {
+    if (!options.signal?.aborted) return false;
+    fatalError ??= new DownloadCancelledError();
+    return true;
+  };
 
   const recordFailure = (failure: FetchFailure) => {
     failures.push(failure);
@@ -307,6 +317,7 @@ export async function downloadHistory(options: DownloadOptions): Promise<Downloa
     let total: number | null = null;
 
     for (;;) {
+      if (cancelIfAborted()) break pageLoop;
       if (pageIndex >= config.maxPages) {
         fatalError = new PaginationStalledError(
           `my-event list for ${gameLabel(gameTitleID)} exceeded ${config.maxPages} pages`,
@@ -332,6 +343,7 @@ export async function downloadHistory(options: DownloadOptions): Promise<Downloa
       try {
         response = await client.listMyEvents(gameTitleID, offset);
       } catch (error) {
+        if (cancelIfAborted()) break pageLoop;
         fatalError = error instanceof Error ? error : new Error(String(error));
         recordFailure({
           scope: "lists",
@@ -479,6 +491,7 @@ export async function downloadHistory(options: DownloadOptions): Promise<Downloa
 
   if (!fatalError) {
     eventLoop: for (const [eventIndex, event] of eventsToFetch.entries()) {
+      if (cancelIfAborted()) break eventLoop;
       if (!event.detailComplete) {
         progress(
           `Fetching event details for event ${event.eventID} (${eventIndex + 1} of ${eventsToFetch.length})...`,
@@ -499,6 +512,7 @@ export async function downloadHistory(options: DownloadOptions): Promise<Downloa
           requireDetail(detail.json, `my-event detail ${event.eventID}`);
           event.detailComplete = true;
         } catch (error) {
+          if (cancelIfAborted()) break eventLoop;
           recordFailure({
             scope: "detail",
             eventID: event.eventID,
@@ -532,6 +546,7 @@ export async function downloadHistory(options: DownloadOptions): Promise<Downloa
           requireHistory(history.json, `event history ${event.eventID}`);
           event.historyComplete = true;
         } catch (error) {
+          if (cancelIfAborted()) break eventLoop;
           recordFailure({
             scope: "history",
             eventID: event.eventID,
@@ -575,6 +590,7 @@ export async function downloadHistory(options: DownloadOptions): Promise<Downloa
         }
         event.deck = registered ? "saved" : "none";
       } catch (error) {
+        if (cancelIfAborted()) break eventLoop;
         if (
           error instanceof BandaiRequestError &&
           error.status &&

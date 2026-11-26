@@ -112,6 +112,13 @@ export interface DownloadOptions {
   /** Structured progress for UIs; emitted at the same points as onProgress. */
   onProgressEvent?: (progress: DownloadProgress) => void;
   /**
+   * Aborting stops the run promptly: the in-flight request is cancelled, no
+   * new request starts, and the partial manifest is finalized as incomplete so
+   * the run can be resumed. The returned result carries a
+   * DownloadCancelledError as its fatalError.
+   */
+  signal?: AbortSignal;
+  /**
    * Sent as User-Agent only when set. Browsers forbid overriding it, so the
    * extension leaves this unset; the Node CLI sends a mobile-browser UA.
    */

@@ -14,9 +14,14 @@
         registered decklists into a zip file. Nothing is uploaded anywhere.
       </p>
 
-      <button id="start" type="button" data-i18n="startButton">
-        Download my history
-      </button>
+      <div class="actions">
+        <button id="start" type="button" data-i18n="startButton">
+          Download my history
+        </button>
+        <button id="stop" type="button" class="secondary" data-i18n="stopButton" hidden>
+          Stop download
+        </button>
+      </div>
       <p class="token-note" data-i18n="tokenNote"></p>
 
       <section id="saved" class="saved" hidden>

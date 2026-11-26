@@ -87,6 +87,16 @@ button.secondary {
   border: 1px solid var(--border);
 }
 
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.actions [hidden] {
+  display: none;
+}
+
 .muted {
   color: var(--muted);
 }

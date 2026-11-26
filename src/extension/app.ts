@@ -1,6 +1,7 @@
 import {
   BandaiRequestError,
   DEFAULT_BASE_URL,
+  DownloadCancelledError,
   downloadHistory,
   type DownloadProgress,
   type DownloadResult,
@@ -42,6 +43,7 @@ function element<T extends HTMLElement>(id: string): T {
 }
 
 const startButton = element<HTMLButtonElement>("start");
+const stopButton = element<HTMLButtonElement>("stop");
 const picker = element<HTMLDivElement>("picker");
 const progressBar = element<HTMLProgressElement>("progress");
 const statusLine = element<HTMLParagraphElement>("status");
@@ -67,6 +69,8 @@ void renderBuildInfo(versionLine);
 
 let blobURL: string | null = null;
 let running = false;
+/** Set while a download is in progress; aborting it stops the run cleanly. */
+let downloadController: AbortController | null = null;
 let runStartedAt = 0;
 /** Index of the first event this run actually requests (earlier ones were
  * already saved when resuming), so the time estimate ignores skipped events. */
@@ -266,7 +270,9 @@ function finishRun(
   failures.textContent = t("failuresCount", { count: counts.failures });
   deckCount.textContent = t("decksSaved", { count: counts.decksSaved });
 
-  if (result.fatalError instanceof BandaiRequestError && result.fatalError.auth) {
+  if (result.fatalError instanceof DownloadCancelledError) {
+    statusLine.textContent = t("statusStopped");
+  } else if (result.fatalError instanceof BandaiRequestError && result.fatalError.auth) {
     statusLine.textContent = t("sessionExpired");
   } else if (result.fatalError) {
     statusLine.textContent = result.fatalError.message;
@@ -280,7 +286,7 @@ function finishRun(
   renderFailures(result.manifest.failures);
   showSummary(files);
   const offered = offerZip(files, token);
-  if (!result.complete && offered) {
+  if (!result.complete && offered && !(result.fatalError instanceof DownloadCancelledError)) {
     banner.hidden = false;
     banner.textContent = t("bannerIncomplete", { count: counts.failures });
   }
@@ -364,6 +370,11 @@ async function act(action: "new" | "resume" | "export" | "delete"): Promise<void
     resetForNewRun();
     runStartedAt = Date.now();
 
+    const controller = new AbortController();
+    downloadController = controller;
+    stopButton.hidden = false;
+    stopButton.disabled = false;
+
     const storage = createPersistentStorage(store ?? null, resuming?.files, token);
     const result = await downloadHistory({
       fetch: (request) => fetch(request, {
@@ -374,13 +385,19 @@ async function act(action: "new" | "resume" | "export" | "delete"): Promise<void
       storage,
       authToken: token,
       onProgressEvent: handleProgress,
+      signal: controller.signal,
       ...(resuming ? { resumeFrom: resuming.manifest } : {}),
     });
+    // Close the stop window before rendering: the download is already over.
+    downloadController = null;
+    stopButton.hidden = true;
     finishRun(result, storage.files, token);
     renderSaved(store ? summarizeSavedRun(await store.loadAll()) : null);
   } catch (error) {
     showError(error);
   } finally {
+    downloadController = null;
+    stopButton.hidden = true;
     setBusy(false);
   }
 }
@@ -416,6 +433,12 @@ async function refreshAccountView(): Promise<void> {
 window.addEventListener("focus", () => void refreshAccountView());
 
 startButton.addEventListener("click", () => void act("new"));
+stopButton.addEventListener("click", () => {
+  if (!downloadController) return;
+  downloadController.abort();
+  stopButton.disabled = true;
+  statusLine.textContent = t("statusStopping");
+});
 resumeButton.addEventListener("click", () => void act("resume"));
 savedZipButton.addEventListener("click", () => void act("export"));
 deleteSavedButton.addEventListener("click", () => void act("delete"));

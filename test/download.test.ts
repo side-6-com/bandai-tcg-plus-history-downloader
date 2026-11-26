@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { downloadHistory } from "../src/core/download";
+import { DownloadCancelledError } from "../src/core/client";
 import type { DownloadProgress, FetchLike, HistoryStorage } from "../src/core/types";
 
 const fixtures = join(import.meta.dirname, "fixtures");
@@ -790,6 +791,93 @@ describe("resuming a download", () => {
         resumeFrom: { schemaVersion: 1 } as never,
       }),
     ).rejects.toThrow(/schema version/);
+  });
+});
+
+describe("stopping a download", () => {
+  it("makes no requests when the signal is already aborted", async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const calls: Request[] = [];
+    const storage = new MemoryStorage();
+
+    const result = await downloadHistory({
+      ...baseOptions,
+      fetch: fixtureFetch(calls),
+      storage,
+      signal: controller.signal,
+    });
+
+    expect(calls).toEqual([]);
+    expect(result.complete).toBe(false);
+    expect(result.fatalError).toBeInstanceOf(DownloadCancelledError);
+    expect(result.manifest.complete).toBe(false);
+    expect(result.manifest.failures).toEqual([]);
+    const published = JSON.parse(storage.files.get("manifest.json")!);
+    expect(published.complete).toBe(false);
+  });
+
+  it("stops at the next request and keeps a resumable partial manifest", async () => {
+    const controller = new AbortController();
+    const inner = fixtureFetch();
+    const calls: Request[] = [];
+    const fetchImpl: FetchLike = async (request) => {
+      calls.push(request.clone());
+      // Abort while the second request is in flight: the response arrives, but
+      // the client must discard it and stop before the following step.
+      if (calls.length === 2) controller.abort();
+      return inner(request);
+    };
+    const storage = new MemoryStorage();
+
+    const result = await downloadHistory({
+      ...baseOptions,
+      fetch: fetchImpl,
+      storage,
+      signal: controller.signal,
+    });
+
+    expect(calls).toHaveLength(2);
+    expect(result.complete).toBe(false);
+    expect(result.fatalError).toBeInstanceOf(DownloadCancelledError);
+    expect(result.manifest.complete).toBe(false);
+    expect(result.manifest.failures).toEqual([]);
+    expect(result.manifest.counts.events).toBe(4);
+    expect(result.manifest.counts.detailsComplete).toBe(0);
+
+    const saved = JSON.parse(storage.files.get("manifest.json")!);
+    const resumed = await downloadHistory({
+      ...baseOptions,
+      fetch: fixtureFetch(),
+      storage,
+      resumeFrom: saved,
+    });
+    expect(resumed.complete).toBe(true);
+    expect(resumed.manifest.counts.detailsComplete).toBe(4);
+    expect(resumed.manifest.counts.historiesComplete).toBe(4);
+  });
+
+  it("stops during the request-interval wait instead of sleeping through it", async () => {
+    const controller = new AbortController();
+    const calls: Request[] = [];
+
+    const result = await downloadHistory({
+      ...baseOptions,
+      fetch: fixtureFetch(calls),
+      storage: new MemoryStorage(),
+      signal: controller.signal,
+      sleep: async () => {
+        controller.abort();
+      },
+      config: { requestIntervalMs: 500, timeoutMs: 1_000 },
+    });
+
+    // Only the list page was requested; the wait before the first event was cut
+    // short by the abort rather than lasting the full interval.
+    expect(calls).toHaveLength(1);
+    expect(result.complete).toBe(false);
+    expect(result.fatalError).toBeInstanceOf(DownloadCancelledError);
+    expect(result.manifest.failures).toEqual([]);
   });
 });
 
