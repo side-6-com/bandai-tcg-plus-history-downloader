@@ -2,6 +2,34 @@ import { strToU8, zipSync } from "fflate";
 
 export const ZIP_FILE_PREFIX = "bandai-tcg-history";
 
+const MEMBERSHIP_NUMBER = /^[0-9]{1,32}$/;
+
+function assertMembershipNumber(value: string): void {
+  if (!MEMBERSHIP_NUMBER.test(value)) {
+    throw new Error("invalid membership number");
+  }
+}
+
+/** `2026-08-22` (UTC date). */
+function utcDay(nowMs: number): string {
+  return new Date(nowMs).toISOString().slice(0, 10);
+}
+
+/**
+ * Root folder inside the zip: `<membershipNumber>/bandai-tcg-history-2026-08-22`.
+ * Mirrors the personal archive layout under `bandai-tcg-api-personal/`.
+ */
+export function historyZipRoot(membershipNumber: string, nowMs: number): string {
+  assertMembershipNumber(membershipNumber);
+  return `${membershipNumber}/${ZIP_FILE_PREFIX}-${utcDay(nowMs)}`;
+}
+
+/** `bandai-tcg-history-0000935251-2026-08-22.zip` (UTC date). */
+export function zipFileName(membershipNumber: string, nowMs: number): string {
+  assertMembershipNumber(membershipNumber);
+  return `${ZIP_FILE_PREFIX}-${membershipNumber}-${utcDay(nowMs)}.zip`;
+}
+
 /** Thrown instead of exporting files that contain the session token. */
 export class ExportBlockedError extends Error {
   constructor() {
@@ -35,22 +63,21 @@ export function assertNoTokenInFile(path: string, contents: string, token: strin
 
 /**
  * Builds the zip in memory. Only `zipSync` is used: fflate's async API spawns
- * workers, which the extension CSP blocks.
+ * workers, which the extension CSP blocks. Every entry is nested under
+ * `historyZipRoot()`, so the archive unpacks as a run folder rather than
+ * scattering files at the top level.
  */
 export function buildHistoryZip(
   files: ReadonlyMap<string, string>,
   token: string | null,
+  membershipNumber: string,
+  nowMs: number,
 ): Uint8Array {
   assertNoTokenLeak(files, token);
+  const root = historyZipRoot(membershipNumber, nowMs);
   const entries: Record<string, Uint8Array> = {};
   for (const [path, contents] of files) {
-    entries[path] = strToU8(contents);
+    entries[`${root}/${path}`] = strToU8(contents);
   }
   return zipSync(entries, { level: 6 });
-}
-
-/** `bandai-tcg-history-2026-08-22.zip` (UTC date). */
-export function zipFileName(nowMs: number): string {
-  const day = new Date(nowMs).toISOString().slice(0, 10);
-  return `${ZIP_FILE_PREFIX}-${day}.zip`;
 }

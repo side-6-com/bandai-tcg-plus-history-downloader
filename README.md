@@ -28,7 +28,10 @@ numbers. Do not commit it or share it.
 
 The Manifest V3 extension runs the same core in an extension tab and gives you a
 zip with the CLI layout (`manifest.json` + `generations/<gen>/raw/**`, including
-`raw/event-decks/**`).
+`raw/event-decks/**`). The zip is named
+`bandai-tcg-history-<membership>-<yyyy-mm-dd>.zip` and unpacks to
+`<membership>/bandai-tcg-history-<yyyy-mm-dd>/`, mirroring the personal archive
+layout. The date is the run's UTC date, not the export time.
 
 ```sh
 pnpm install

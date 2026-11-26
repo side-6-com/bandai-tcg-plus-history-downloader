@@ -123,12 +123,15 @@ describe("extension storage and zip", () => {
           ),
         ).toBe(true);
 
-        const zipped = buildHistoryZip(memory.files, TOKEN);
+        const zipped = buildHistoryZip(memory.files, TOKEN, "0000935251", FIXED_NOW);
         const unzipped = unzipSync(zipped);
-        expect(Object.keys(unzipped).sort()).toEqual([...memory.files.keys()].sort());
+        const zipRoot = "0000935251/bandai-tcg-history-2026-08-22";
+        expect(Object.keys(unzipped).sort()).toEqual(
+          [...memory.files.keys()].map((path) => `${zipRoot}/${path}`).sort(),
+        );
         for (const [path, contents] of memory.files) {
-          expect(strFromU8(unzipped[path])).toBe(contents);
-          expect(nodeFiles.get(path)).toBe(strFromU8(unzipped[path]));
+          expect(strFromU8(unzipped[`${zipRoot}/${path}`])).toBe(contents);
+          expect(nodeFiles.get(path)).toBe(strFromU8(unzipped[`${zipRoot}/${path}`]));
         }
       } finally {
         await rm(root, { recursive: true, force: true });

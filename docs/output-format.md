@@ -15,6 +15,11 @@ the Go reader in side-6 (`apps/go-backend/parser/bandaihistory`).
       event-decks/<eventID>.json         (only for events with a registered deck)
 ```
 
+The browser extension wraps this same tree in a zip: the file is named
+`bandai-tcg-history-<membership>-<yyyy-mm-dd>.zip` and `<out>` becomes
+`<membership>/bandai-tcg-history-<yyyy-mm-dd>/`. The date is the run's UTC
+date.
+
 Every response body is stored in full and byte-for-byte as received. Each run
 gets a fresh `<generation>` directory, so a new download never overwrites the
 raw files an older manifest still points at. Every file is written to a

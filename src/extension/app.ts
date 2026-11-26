@@ -186,11 +186,23 @@ function handleProgress(progress: DownloadProgress): void {
   document.title = progress.complete ? t("titleDone") : t("titleIncomplete");
 }
 
+/** The run's own date names the archive; fall back to now if it is unreadable. */
+function runTime(generatedAt: string): number {
+  const parsed = Date.parse(generatedAt);
+  return Number.isFinite(parsed) ? parsed : Date.now();
+}
+
 /** Returns false when the leak guard blocked the export. */
-function offerZip(files: ReadonlyMap<string, string>, token: string | null): boolean {
+function offerZip(
+  files: ReadonlyMap<string, string>,
+  token: string | null,
+  membershipNumber: string,
+  generatedAt: string,
+): boolean {
+  const nowMs = runTime(generatedAt);
   let bytes: Uint8Array;
   try {
-    bytes = buildHistoryZip(files, token);
+    bytes = buildHistoryZip(files, token, membershipNumber, nowMs);
   } catch (error) {
     if (error instanceof ExportBlockedError) {
       statusLine.textContent = t("exportBlocked");
@@ -204,7 +216,7 @@ function offerZip(files: ReadonlyMap<string, string>, token: string | null): boo
   );
   const link = document.createElement("a");
   link.href = blobURL;
-  link.download = zipFileName(Date.now());
+  link.download = zipFileName(membershipNumber, nowMs);
   link.textContent = t("downloadZip");
   link.addEventListener("click", () => {
     const url = blobURL;
@@ -262,6 +274,7 @@ function finishRun(
   result: DownloadResult,
   files: ReadonlyMap<string, string>,
   token: string,
+  membershipNumber: string,
 ): void {
   const counts = result.manifest.counts;
   eta.textContent = "";
@@ -285,7 +298,7 @@ function finishRun(
 
   renderFailures(result.manifest.failures);
   showSummary(files);
-  const offered = offerZip(files, token);
+  const offered = offerZip(files, token, membershipNumber, result.manifest.generatedAt);
   if (!result.complete && offered && !(result.fatalError instanceof DownloadCancelledError)) {
     banner.hidden = false;
     banner.textContent = t("bannerIncomplete", { count: counts.failures });
@@ -347,7 +360,9 @@ async function act(action: "new" | "resume" | "export" | "delete"): Promise<void
     }
 
     if (action === "export") {
-      if (saved && offerZip(saved.files, token)) statusLine.textContent = t("savedZipReady");
+      if (saved && offerZip(saved.files, token, membershipNumber, saved.manifest.generatedAt)) {
+        statusLine.textContent = t("savedZipReady");
+      }
       return;
     }
     if (action === "delete") {
@@ -391,7 +406,7 @@ async function act(action: "new" | "resume" | "export" | "delete"): Promise<void
     // Close the stop window before rendering: the download is already over.
     downloadController = null;
     stopButton.hidden = true;
-    finishRun(result, storage.files, token);
+    finishRun(result, storage.files, token, membershipNumber);
     renderSaved(store ? summarizeSavedRun(await store.loadAll()) : null);
   } catch (error) {
     showError(error);

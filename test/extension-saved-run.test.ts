@@ -183,7 +183,12 @@ describe("saved run in IndexedDB", () => {
   it("re-exports a saved run without a token", async () => {
     const storage = createPersistentStorage(null, new Map());
     await downloadHistory({ ...options, fetch: fixtureFetch(), storage });
-    const zip = buildHistoryZip(storage.files, null);
+    const zip = buildHistoryZip(
+      storage.files,
+      null,
+      ACCOUNT,
+      Date.parse("2026-05-01T00:00:00.000Z"),
+    );
     expect(zip.length).toBeGreaterThan(100);
   });
 });
