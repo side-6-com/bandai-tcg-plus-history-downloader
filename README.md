@@ -12,6 +12,8 @@ are thin adapters.
 
 ```sh
 BANDAI_TCG_X_AUTHENTICATION='<token>' pnpm download --out /tmp/bandai-history
+# continue an interrupted run in the same directory
+BANDAI_TCG_X_AUTHENTICATION='<token>' pnpm download --out /tmp/bandai-history --resume
 pnpm tsc && pnpm lint && pnpm test
 ```
 
