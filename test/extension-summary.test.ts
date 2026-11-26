@@ -15,7 +15,12 @@ const json = (body: string, status = 200) =>
 const fixtureFetch: FetchLike = async (request) => {
   const url = new URL(request.url);
   if (url.pathname === "/api/user/my/event") {
-    return json(fixture(`raw/my-events/game-${url.searchParams.get("game_title_id")}/page-0.json`));
+    const game = url.searchParams.get("game_title_id");
+    if (game !== "15" && game !== "16") {
+      // No fixture for this game title: the account has no events there.
+      return json(JSON.stringify({ success: { code: 200, events: [], total: 0 } }));
+    }
+    return json(fixture(`raw/my-events/game-${game}/page-0.json`));
   }
   let m = url.pathname.match(/^\/api\/user\/my\/event\/(\d+)$/);
   if (m) return json(fixture(`raw/my-event-details/${m[1]}.json`));
@@ -31,7 +36,7 @@ async function downloadFixtures(): Promise<Map<string, string>> {
     generation: "g",
     fetch: fixtureFetch,
     storage: { writeText: async (p, c) => void files.set(p, c) },
-    config: { requestIntervalMs: 0, fetchDecks: false },
+    config: { requestIntervalMs: 0, fetchDecks: false, gameTitleIDs: [15, 16] },
   });
   return files;
 }

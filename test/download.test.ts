@@ -1,9 +1,10 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
 import { downloadHistory } from "../src/core/download";
+import { DEFAULT_GAME_TITLE_IDS } from "../src/core/types";
 import type { DownloadProgress, FetchLike, HistoryStorage } from "../src/core/types";
 
 const fixtures = join(import.meta.dirname, "fixtures");
@@ -36,9 +37,10 @@ function fixtureFetch(calls: Request[] = []): FetchLike {
     if (url.pathname === "/api/user/my/event") {
       const game = url.searchParams.get("game_title_id");
       const page = url.searchParams.get("offset") === "0" ? "page-0" : null;
-      if (page) {
-        return jsonResponse(fixture(`raw/my-events/game-${game}/${page}.json`));
-      }
+      const path = `raw/my-events/game-${game}/${page}.json`;
+      if (page && existsSync(join(fixtures, path))) return jsonResponse(fixture(path));
+      // Games without a committed fixture have no events for this account.
+      return jsonResponse(JSON.stringify({ success: { code: 200, events: [], total: 0 } }));
     }
     const detail = url.pathname.match(/^\/api\/user\/my\/event\/(\d+)$/);
     if (detail) {
@@ -67,7 +69,7 @@ const baseOptions = {
 };
 
 describe("downloadHistory", () => {
-  it("downloads both default games, dedupes events, and preserves raw responses", async () => {
+  it("downloads every game title by default, dedupes events, and preserves raw responses", async () => {
     const calls: Request[] = [];
     const storage = new MemoryStorage();
     const result = await downloadHistory({
@@ -80,7 +82,8 @@ describe("downloadHistory", () => {
     expect(result.fatalError).toBeUndefined();
     expect(result.manifest.schemaVersion).toBe(2);
     expect(result.manifest.generation).toBe("fixture-run");
-    expect(result.manifest.config.gameTitleIDs).toEqual(["15", "16"]);
+    expect(result.manifest.config.gameTitleIDs).toEqual(DEFAULT_GAME_TITLE_IDS.map(String));
+    expect(result.manifest.listPages).toHaveLength(DEFAULT_GAME_TITLE_IDS.length);
     expect(result.manifest.counts).toMatchObject({
       events: 4,
       detailsComplete: 4,
@@ -93,17 +96,23 @@ describe("downloadHistory", () => {
       "1003",
       "1004",
     ]);
+    expect(result.manifest.events[0].listGameTitleIDs).toEqual(["15"]);
+    expect(result.manifest.events[1].listGameTitleIDs).toEqual(["16"]);
 
-    // The list query carries the required past-event and selected-tab flags.
-    const listRequest = calls.find((call) => new URL(call.url).pathname === "/api/user/my/event");
-    expect(listRequest).toBeDefined();
-    const listURL = new URL(listRequest!.url);
+    // The list query is run once per game title and carries the required
+    // past-event and selected-tab flags.
+    const listRequests = calls.filter(
+      (call) => new URL(call.url).pathname === "/api/user/my/event",
+    );
+    expect(listRequests.map((call) => new URL(call.url).searchParams.get("game_title_id")))
+      .toEqual(DEFAULT_GAME_TITLE_IDS.map(String));
+    const listURL = new URL(listRequests[0].url);
     expect(listURL.searchParams.get("selected_tab")).toBe("3");
     expect(listURL.searchParams.get("past_event_display_flg")).toBe("1");
     expect(listURL.searchParams.get("limit")).toBe("100");
 
     // The credential is passed verbatim and never serialized.
-    expect(listRequest!.headers.get("X-Authentication")).toBe("fixture-token-value");
+    expect(listRequests[0].headers.get("X-Authentication")).toBe("fixture-token-value");
     const manifest = storage.files.get("manifest.json")!;
     expect(manifest).not.toContain("fixture-token-value");
     expect(storage.files.get("generations/fixture-run/raw/my-event-details/1001.json")).toBe(
@@ -128,12 +137,14 @@ describe("downloadHistory", () => {
       generation: "run-1",
       fetch: fixtureFetch(),
       storage,
+      config: { ...baseOptions.config, gameTitleIDs: [15, 16] },
     });
     const second = await downloadHistory({
       ...baseOptions,
       generation: "run-2",
       fetch: fixtureFetch(),
       storage,
+      config: { ...baseOptions.config, gameTitleIDs: [15, 16] },
     });
 
     expect(first.manifest.counts.events).toBe(4);
@@ -498,12 +509,14 @@ describe("downloadHistory", () => {
       generation: undefined,
       fetch: fixtureFetch(),
       storage,
+      config: { ...baseOptions.config, gameTitleIDs: [15, 16] },
     });
     const second = await downloadHistory({
       ...baseOptions,
       generation: undefined,
       fetch: fixtureFetch(),
       storage,
+      config: { ...baseOptions.config, gameTitleIDs: [15, 16] },
     });
 
     expect(first.manifest.generation).not.toBe(second.manifest.generation);
@@ -530,6 +543,14 @@ describe("downloadHistory", () => {
 });
 
 describe("generated contract", () => {
+  it("defaults to every game title id the API accepts", () => {
+    const spec = JSON.parse(fixture("../../src/core/generated/bandai-api.openapi.json"));
+    const maximum = spec.components.parameters.gameTitleIDParam.schema.maximum;
+    expect(DEFAULT_GAME_TITLE_IDS).toEqual(
+      Array.from({ length: maximum }, (_, index) => index + 1),
+    );
+  });
+
   it("keeps only the history and deck endpoints and their reachable schemas", () => {
     const spec = JSON.parse(fixture("../../src/core/generated/bandai-api.openapi.json"));
     expect(Object.keys(spec.paths)).toEqual([
@@ -553,6 +574,7 @@ describe("userAgent and structured progress", () => {
       ...baseOptions,
       fetch: fixtureFetch(calls),
       storage: new MemoryStorage(),
+      config: { ...baseOptions.config, gameTitleIDs: [15, 16] },
     });
     expect(calls.length).toBeGreaterThan(0);
     for (const call of calls) expect(call.headers.has("User-Agent")).toBe(false);
@@ -562,6 +584,7 @@ describe("userAgent and structured progress", () => {
       ...baseOptions,
       fetch: fixtureFetch(withUA),
       storage: new MemoryStorage(),
+      config: { ...baseOptions.config, gameTitleIDs: [15, 16] },
       userAgent: "test-agent/1",
     });
     for (const call of withUA) expect(call.headers.get("User-Agent")).toBe("test-agent/1");
@@ -680,7 +703,7 @@ describe("resuming a download", () => {
       ...fixed,
       fetch: flaky,
       storage,
-      config: { requestIntervalMs: 0, maxAttempts: 1 },
+      config: { requestIntervalMs: 0, maxAttempts: 1, gameTitleIDs: [15, 16] },
     });
     expect(first.complete).toBe(false);
     expect(first.manifest.failures.map((f) => f.scope).sort()).toEqual(["deck", "history"]);
@@ -694,6 +717,7 @@ describe("resuming a download", () => {
       fetch: fixtureFetch(calls),
       storage,
       resumeFrom: saved,
+      config: { ...baseOptions.config, gameTitleIDs: [15, 16] },
     });
 
     const paths = calls
@@ -709,7 +733,13 @@ describe("resuming a download", () => {
     expect(second.manifest.failures).toEqual([]);
 
     const fresh = new MemoryStorage();
-    await downloadHistory({ ...baseOptions, ...fixed, fetch: fixtureFetch(), storage: fresh });
+    await downloadHistory({
+      ...baseOptions,
+      ...fixed,
+      fetch: fixtureFetch(),
+      storage: fresh,
+      config: { ...baseOptions.config, gameTitleIDs: [15, 16] },
+    });
     expect([...storage.files.keys()].sort()).toEqual([...fresh.files.keys()].sort());
     for (const [path, contents] of fresh.files) {
       if (path === "manifest.json") {
@@ -728,7 +758,7 @@ describe("resuming a download", () => {
       ...fixed,
       fetch: fixtureFetch(),
       storage,
-      config: { requestIntervalMs: 0, fetchDecks: false },
+      config: { requestIntervalMs: 0, fetchDecks: false, gameTitleIDs: [15, 16] },
     });
     const saved = JSON.parse(storage.files.get("manifest.json")!);
     saved.events[0].detailRaw = "../../escape.json";
@@ -740,7 +770,7 @@ describe("resuming a download", () => {
       fetch: fixtureFetch(),
       storage: resumed,
       resumeFrom: saved,
-      config: { requestIntervalMs: 0, fetchDecks: false },
+      config: { requestIntervalMs: 0, fetchDecks: false, gameTitleIDs: [15, 16] },
     });
     expect([...resumed.files.keys()].every((p) => !p.includes(".."))).toBe(true);
   });
@@ -775,7 +805,7 @@ describe("event list pages whose events are already known", () => {
     }
     return jsonResponse("{}", 404);
   };
-  const config = { requestIntervalMs: 0, pageLimit: 2, fetchDecks: false };
+  const config = { requestIntervalMs: 0, pageLimit: 2, fetchDecks: false, gameTitleIDs: [15, 16] };
 
   it("does not mistake a page of known events for a stalled list (second game)", async () => {
     const result = await downloadHistory({
@@ -810,7 +840,12 @@ describe("event list pages whose events are already known", () => {
 describe("resuming an event with only some steps saved", () => {
   async function resumeWith(edit: (event: Record<string, unknown>) => void): Promise<string[]> {
     const storage = new MemoryStorage();
-    await downloadHistory({ ...baseOptions, fetch: fixtureFetch(), storage });
+    await downloadHistory({
+      ...baseOptions,
+      fetch: fixtureFetch(),
+      storage,
+      config: { ...baseOptions.config, gameTitleIDs: [15, 16] },
+    });
     const saved = JSON.parse(storage.files.get("manifest.json")!);
     edit(saved.events.find((e: { eventID: string }) => e.eventID === "1001"));
     const calls: Request[] = [];
@@ -819,6 +854,7 @@ describe("resuming an event with only some steps saved", () => {
       fetch: fixtureFetch(calls),
       storage,
       resumeFrom: saved,
+      config: { ...baseOptions.config, gameTitleIDs: [15, 16] },
     });
     expect(result.complete).toBe(true);
     return calls

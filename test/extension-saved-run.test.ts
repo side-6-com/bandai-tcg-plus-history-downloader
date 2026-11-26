@@ -23,7 +23,12 @@ function fixtureFetch(failPaths: string[] = []): FetchLike {
     const url = new URL(request.url);
     if (failPaths.includes(url.pathname)) return json("{}", 500);
     if (url.pathname === "/api/user/my/event") {
-      return json(fixture(`raw/my-events/game-${url.searchParams.get("game_title_id")}/page-0.json`));
+      const game = url.searchParams.get("game_title_id");
+      if (game !== "15" && game !== "16") {
+        // No fixture for this game title: the account has no events there.
+        return json(JSON.stringify({ success: { code: 200, events: [], total: 0 } }));
+      }
+      return json(fixture(`raw/my-events/game-${game}/page-0.json`));
     }
     let m = url.pathname.match(/^\/api\/user\/my\/event\/(\d+)$/);
     if (m) return json(fixture(`raw/my-event-details/${m[1]}.json`));
@@ -42,7 +47,7 @@ const options = {
   authToken: "fixture-token-value",
   generation: "run",
   now: () => 1_800_000_000_000,
-  config: { requestIntervalMs: 0, maxAttempts: 1 },
+  config: { requestIntervalMs: 0, maxAttempts: 1, gameTitleIDs: [15, 16] },
 };
 
 describe("saved run in IndexedDB", () => {

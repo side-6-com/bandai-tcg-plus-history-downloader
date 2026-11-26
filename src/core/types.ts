@@ -1,5 +1,14 @@
 export const DEFAULT_BASE_URL = "https://api.bandai-tcg-plus.com";
-export const DEFAULT_GAME_TITLE_IDS = [15, 16] as const;
+/**
+ * Every game_title_id the committed spec accepts. `gameTitleIDParam` caps the
+ * value at 18 and each game title (One Piece, Digimon, Gundam, ...) uses an id
+ * in that range, so querying all of them downloads the player's whole history
+ * regardless of which games they play. Pass `gameTitleIDs` to narrow it.
+ */
+export const DEFAULT_GAME_TITLE_IDS: readonly number[] = Array.from(
+  { length: 18 },
+  (_, index) => index + 1,
+);
 export const DEFAULT_SELECTED_TAB = 3;
 export const DEFAULT_PAST_EVENT_DISPLAY_FLAG = "1";
 export const DEFAULT_PAGE_LIMIT = 100;

@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -37,9 +37,12 @@ function fixtureFetch(): FetchLike {
     const url = new URL(request.url);
     if (url.pathname === "/api/user/my/event") {
       const game = url.searchParams.get("game_title_id");
-      if (url.searchParams.get("offset") === "0") {
-        return jsonResponse(fixture(`raw/my-events/game-${game}/page-0.json`));
+      const path = `raw/my-events/game-${game}/page-0.json`;
+      if (url.searchParams.get("offset") === "0" && existsSync(join(fixtures, path))) {
+        return jsonResponse(fixture(path));
       }
+      // Games without a committed fixture have no events for this account.
+      return jsonResponse(JSON.stringify({ success: { code: 200, events: [], total: 0 } }));
     }
     const detail = url.pathname.match(/^\/api\/user\/my\/event\/(\d+)$/);
     if (detail) {
@@ -79,7 +82,7 @@ const options = {
   authToken: TOKEN,
   generation: GENERATION,
   now: () => FIXED_NOW,
-  config: { requestIntervalMs: 0, timeoutMs: 1_000 },
+  config: { requestIntervalMs: 0, timeoutMs: 1_000, gameTitleIDs: [15, 16] },
 };
 
 describe("extension storage and zip", () => {

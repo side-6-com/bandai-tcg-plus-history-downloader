@@ -1,7 +1,8 @@
 # bandai-tcg-api-downloader
 
 Downloads the signed-in player's Bandai TCG+ my-events, event details, match
-histories and registered decklists into a local, versioned directory. The
+histories and registered decklists into a local, versioned directory. Every
+game title's events are downloaded by default (`--game-id` narrows it). The
 browser-compatible core lives in `src/core/` and takes an injected `fetch` and a
 storage interface; the Node CLI (`src/node/`) and the browser extension
 are thin adapters.
