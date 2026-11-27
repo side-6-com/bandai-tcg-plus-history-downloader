@@ -77,7 +77,7 @@
   "confirmDelete": "Padam salinan tersimpan daripada pelayar ini? Anda boleh memuat turunnya semula kemudian, tetapi ia akan diambil semula daripada Bandai. Zip yang telah anda muat turun tidak terjejas.",
   "cancelButton": "Batal",
   "privacySaved": "Semasa memuat turun, satu salinan disimpan dalam pelayar ini supaya muat turun yang terhenti boleh disambung. Ia kekal sehingga anda menggunakan “Padam salinan tersimpan” atau 30 hari berlalu tanpa muat turun. Salinan tersimpan dipautkan kepada nombor keahlian Bandai TCG+ anda yang disahkan.",
-  "tokenAdvanced": "Lanjutan: sertakan token sesi saya dalam zip",
+  "tokenAdvanced": "Lanjutan: sertakan token sesi saya dalam zip (mati secara lalai)",
   "tokenNote": "Token sesi Bandai anda tidak pernah disimpan. Ia dibaca daripada tab Bandai anda apabila muat turun bermula dan hanya disimpan dalam memori semasa ia berjalan.",
   "includeTokenLabel": "Sertakan token sesi Bandai TCG+ saya dalam zip",
   "includeTokenWarning": "AMARAN: token sesi anda sama seperti nama pengguna dan kata laluan Bandai TCG+. Sesiapa yang memilikinya boleh bertindak sebagai anda, termasuk mendaftar untuk acara, membatalkan penyertaan anda, dan membaca atau menukar akaun anda. Tandakan pilihan ini hanya jika anda akan memberikan zip itu kepada seseorang yang anda percayai sepenuhnya.",

@@ -77,7 +77,7 @@
   "confirmDelete": "要从此浏览器删除已保存副本吗？你之后可以再次下载，但需要重新从 Bandai 获取。你已下载的 zip 不受影响。",
   "cancelButton": "取消",
   "privacySaved": "下载期间，此浏览器会保留一份副本，以便中断的下载可以继续。它会一直保留，直到你使用“删除已保存副本”，或 30 天内没有新的下载。已保存的副本与已验证的 Bandai TCG+ 会员编号绑定。",
-  "tokenAdvanced": "高级：在 zip 中包含我的会话令牌",
+  "tokenAdvanced": "高级：在 zip 中包含我的会话令牌（默认关闭）",
   "tokenNote": "你的 Bandai 会话令牌绝不会被保存。下载开始时会从你的 Bandai 标签页读取，且仅在运行期间保留在内存中。",
   "includeTokenLabel": "在 zip 中包含我的 Bandai TCG+ 会话令牌",
   "includeTokenWarning": "警告：会话令牌等同于你的 Bandai TCG+ 登录账号和密码。任何拿到它的人都能以你的身份操作，包括报名活动、取消你的报名，以及查看或更改你的账户信息。只有在你愿意把 zip 交给完全信任的人时才勾选此项。",

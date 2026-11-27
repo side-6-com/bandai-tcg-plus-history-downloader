@@ -77,7 +77,7 @@
   "confirmDelete": "Delete the saved copy from this browser? You can download it again later, but it will be fetched from Bandai again. Zips you already downloaded are not affected.",
   "cancelButton": "Cancel",
   "privacySaved": "While you download, a copy is kept in this browser so a stopped download can be resumed. It stays until you use “Delete saved copy” or 30 days pass without a download. Saved copies are tied to your verified Bandai TCG+ membership number.",
-  "tokenAdvanced": "Advanced: include my session token in the zip",
+  "tokenAdvanced": "Advanced: include my session token in the zip (off by default)",
   "tokenNote": "Your Bandai session token is never saved. It is read from your Bandai tab when a download starts and kept in memory only while it runs.",
   "includeTokenLabel": "Include my Bandai TCG+ session token in the zip",
   "includeTokenWarning": "WARNING: your session token is the same as your Bandai TCG+ login and password. Anyone who has it can act as you, including signing up for events, cancelling your entries, and reading or changing your account. Only tick this if you will hand the zip to someone you trust completely.",

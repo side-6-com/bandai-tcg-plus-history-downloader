@@ -77,7 +77,7 @@
   "confirmDelete": "要從此瀏覽器刪除已儲存副本嗎？你之後可以再次下載，但需要重新從 Bandai 取得。你已下載的 zip 不受影響。",
   "cancelButton": "取消",
   "privacySaved": "下載期間，此瀏覽器會保留一份副本，讓中斷的下載可以繼續。它會一直保留，直到你使用「刪除已儲存副本」，或 30 天內沒有新的下載。已儲存的副本與已驗證的 Bandai TCG+ 會員編號綁定。",
-  "tokenAdvanced": "進階：在 zip 中包含我的工作階段權杖",
+  "tokenAdvanced": "進階：在 zip 中包含我的工作階段權杖（預設關閉）",
   "tokenNote": "你的 Bandai 工作階段權杖絕不會被儲存。下載開始時會從你的 Bandai 分頁讀取，且僅在執行期間保留於記憶體中。",
   "includeTokenLabel": "在 zip 中包含我的 Bandai TCG+ 工作階段權杖",
   "includeTokenWarning": "警告：工作階段權杖等同於你的 Bandai TCG+ 登入帳號與密碼。任何取得它的人都能以你的身分操作，包括報名活動、取消你的報名，以及讀取或變更你的帳戶資料。只有在你願意把 zip 交給完全信任的人時才勾選此項。",

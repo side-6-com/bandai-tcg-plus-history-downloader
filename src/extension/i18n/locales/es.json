@@ -77,7 +77,7 @@
   "confirmDelete": "¿Eliminar la copia guardada de este navegador? Podrás volver a descargarla más tarde, pero se obtendrá de nuevo desde Bandai. Los zip que ya hayas descargado no se ven afectados.",
   "cancelButton": "Cancelar",
   "privacySaved": "Mientras descargas, se guarda una copia en este navegador para poder reanudar una descarga detenida. Permanece hasta que uses «Eliminar copia guardada» o pasen 30 días sin una descarga. Las copias guardadas se vinculan a tu número de miembro verificado de Bandai TCG+.",
-  "tokenAdvanced": "Avanzado: incluir mi token de sesión en el zip",
+  "tokenAdvanced": "Avanzado: incluir mi token de sesión en el zip (desactivado por defecto)",
   "tokenNote": "Tu token de sesión de Bandai nunca se guarda. Se lee de tu pestaña de Bandai al iniciar una descarga y solo se mantiene en memoria mientras esta se ejecuta.",
   "includeTokenLabel": "Incluir mi token de sesión de Bandai TCG+ en el zip",
   "includeTokenWarning": "ADVERTENCIA: el token de sesión equivale a tu usuario y contraseña de Bandai TCG+. Cualquiera que lo tenga puede actuar como tú: inscribirte en eventos, cancelar tus inscripciones y leer o modificar tu cuenta. Marca esta opción solo si vas a entregar el zip a alguien de total confianza.",
