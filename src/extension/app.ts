@@ -111,6 +111,10 @@ let pendingConfirm: "delete" | "start-over" | null = null;
 let confirmTrigger: HTMLElement | null = null;
 /** Set by the popup's ?autostart=1 URL and consumed after the first check. */
 let pendingAutostart: "new" | "resume" | null = null;
+/** Poll for the sign-in after the setup card opens the site in a background tab. */
+let autoRetryTimer: ReturnType<typeof setInterval> | null = null;
+/** Guards the poll so a slow check never overlaps the next tick. */
+let autoRetryBusy = false;
 
 const autostartRequested =
   new URLSearchParams(location.search).get("autostart") === "1";
@@ -641,6 +645,7 @@ async function deleteSaved(): Promise<void> {
 
 async function act(action: "new" | "resume"): Promise<void> {
   if (running) return;
+  stopAutoRetry();
   setBusy(true);
   const previousAccount = displayedAccount;
   resetForNewRun();
@@ -720,6 +725,43 @@ async function act(action: "new" | "resume"): Promise<void> {
   }
 }
 
+/**
+ * The site opens in a background tab, so the user signs in there while this
+ * page keeps the foreground. Poll the session until it appears, then run the
+ * normal refresh path; failures stay silent because the setup card already
+ * explains them, and **Try again** remains as the manual fallback.
+ */
+const AUTO_RETRY_INTERVAL_MS = 2_000;
+const AUTO_RETRY_TIMEOUT_MS = 5 * 60_000;
+
+function stopAutoRetry(): void {
+  if (autoRetryTimer === null) return;
+  clearInterval(autoRetryTimer);
+  autoRetryTimer = null;
+}
+
+function startAutoRetry(): void {
+  stopAutoRetry();
+  const deadline = Date.now() + AUTO_RETRY_TIMEOUT_MS;
+  autoRetryTimer = setInterval(() => {
+    if (displayedAccount !== null || Date.now() > deadline) {
+      stopAutoRetry();
+      return;
+    }
+    if (running || autoRetryBusy) return;
+    autoRetryBusy = true;
+    void (async () => {
+      try {
+        const account = await acquireAccount().catch(() => null);
+        if (!account?.ok) return;
+        await refreshAccountView();
+      } finally {
+        autoRetryBusy = false;
+      }
+    })();
+  }, AUTO_RETRY_INTERVAL_MS);
+}
+
 async function refreshAccountView(): Promise<void> {
   refreshOnIdle = true;
   if (running) return;
@@ -736,6 +778,7 @@ async function refreshAccountView(): Promise<void> {
       if (displayedAccount === null) showAccountProblem(account.reason);
       return;
     }
+    stopAutoRetry();
     const { membershipNumber } = account;
     if (displayedAccount === membershipNumber) {
       hideSetup();
@@ -789,12 +832,15 @@ confirmSection.addEventListener("keydown", (event) => {
   }
 });
 openSiteButton.addEventListener("click", () => {
-  // Open in the background so this page keeps focus while the site signs in.
+  // Open in the background so this page keeps focus while the site signs in,
+  // and keep checking so the user does not have to press Try again.
   void extensionApi().tabs.create({ url: BANDAI_SITE_URL, active: false });
+  startAutoRetry();
 });
 retryButton.addEventListener("click", () => void refreshAccountView());
 
 window.addEventListener("focus", () => void refreshAccountView());
+window.addEventListener("pagehide", stopAutoRetry);
 
 setBusy(true);
 void (async () => {
