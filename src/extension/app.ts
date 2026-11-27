@@ -6,6 +6,7 @@ import {
   type DownloadProgress,
   type DownloadResult,
 } from "../core";
+import { extensionApi } from "./api";
 import { renderBuildInfo } from "./buildInfo";
 import { BANDAI_SITE_URL } from "./hosts";
 import type { Locale, Translate } from "./i18n";
@@ -788,7 +789,8 @@ confirmSection.addEventListener("keydown", (event) => {
   }
 });
 openSiteButton.addEventListener("click", () => {
-  window.open(BANDAI_SITE_URL, "_blank", "noopener");
+  // Open in the background so this page keeps focus while the site signs in.
+  void extensionApi().tabs.create({ url: BANDAI_SITE_URL, active: false });
 });
 retryButton.addEventListener("click", () => void refreshAccountView());
 
