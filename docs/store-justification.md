@@ -55,8 +55,9 @@ They are optional so nothing is granted until the user presses the button.
   app makes). Nothing is sent to the developer or any third party.
 - Kept: the extension stores each saved run in IndexedDB under the membership
   number returned by Bandai's profile endpoint. The extension uses only the
-  membership number from the profile response. "Delete saved data" clears the
-  current account's run, uninstalling clears all saved data, and retention
-  cleanup removes runs 30 days after their last write.
+  membership number from the profile response. "Delete saved copy" clears the
+  displayed account's run without needing a live Bandai session; starting or
+  resuming a download re-verifies the account. Uninstalling clears all saved
+  data, and retention cleanup removes runs 30 days after their last write.
 - Not requested: `tabs`, `storage`, `downloads`, `cookies`, `<all_urls>`. The
   extension does not run in private windows.

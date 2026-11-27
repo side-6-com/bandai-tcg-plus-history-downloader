@@ -39,4 +39,26 @@ describe("extension source rules", () => {
     }
     expect(offenders).toEqual([]);
   });
+
+  it("keeps the app page ids unique and the flow anchors present", async () => {
+    const html = await readFile(join(extensionRoot, "app.html"), "utf8");
+    const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);
+    expect(ids.length).toBeGreaterThan(0);
+    expect(new Set(ids).size).toBe(ids.length);
+
+    for (const id of [
+      "main-actions",
+      "account",
+      "setup",
+      "saved",
+      "saved-choices",
+      "confirm",
+      "progress",
+      "download",
+      "summary",
+      "failure-details",
+    ]) {
+      expect(ids, id).toContain(id);
+    }
+  });
 });

@@ -7,6 +7,8 @@
   --border: #d7dbe4;
   --accent: #2f4b8f;
   --accent-fg: #ffffff;
+  --danger: #a3261c;
+  --danger-bg: #fff0ee;
   --warn-bg: #fff4d6;
   --warn-fg: #6b4b00;
 }
@@ -20,6 +22,8 @@
     --border: #333a4d;
     --accent: #8aa4e8;
     --accent-fg: #10131c;
+    --danger: #ff9b90;
+    --danger-bg: #3a1e1b;
     --warn-bg: #3a2f12;
     --warn-fg: #ffe1a0;
   }
@@ -27,6 +31,10 @@
 
 * {
   box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
 }
 
 body {
@@ -55,9 +63,15 @@ main {
   padding: 16px;
 }
 
+body.app main {
+  max-width: 760px;
+  margin: 0 auto;
+}
+
 body.popup main {
   border: 0;
   border-radius: 0;
+  padding: 14px 14px 10px;
 }
 
 h1 {
@@ -67,6 +81,11 @@ h1 {
 
 p {
   margin: 0 0 12px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 button {
@@ -81,8 +100,12 @@ button {
 }
 
 button:disabled {
-  opacity: 0.6;
+  opacity: 0.55;
   cursor: default;
+}
+
+button:hover:not(:disabled) {
+  filter: brightness(0.95);
 }
 
 button.secondary {
@@ -91,18 +114,84 @@ button.secondary {
   border: 1px solid var(--border);
 }
 
+button.secondary:hover:not(:disabled) {
+  background: var(--bg);
+  filter: none;
+}
+
+button.danger {
+  color: var(--danger);
+  background: transparent;
+  border: 1px solid var(--danger);
+}
+
+button.danger:hover:not(:disabled) {
+  background: var(--danger-bg);
+  filter: none;
+}
+
+button.quiet {
+  padding: 8px 2px;
+  color: var(--muted);
+  font-weight: 500;
+  text-decoration: underline;
+  background: transparent;
+  border: 0;
+}
+
+button.quiet:hover:not(:disabled) {
+  color: var(--fg);
+  filter: none;
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
 
-.actions [hidden] {
-  display: none;
+.intro {
+  margin-bottom: 14px;
+}
+
+.hint {
+  color: var(--muted);
+  font-size: 12px;
 }
 
 .muted {
   color: var(--muted);
+}
+
+.account {
+  margin: -2px 0 12px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.setup {
+  margin: 14px 0;
+  padding: 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.setup h2 {
+  margin: 0 0 6px;
+  font-size: 15px;
+}
+
+.setup p {
+  margin: 0 0 10px;
+}
+
+.setup .muted {
+  font-size: 12px;
+}
+
+.setup .actions {
+  margin-top: 10px;
 }
 
 .progress-block {
@@ -112,6 +201,7 @@ button.secondary {
 progress {
   width: 100%;
   height: 12px;
+  accent-color: var(--accent);
 }
 
 #status {
@@ -121,7 +211,8 @@ progress {
 
 .meta {
   display: flex;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 4px 12px;
   margin: 4px 0 0;
   color: var(--muted);
   font-size: 12px;
@@ -150,17 +241,49 @@ progress {
   display: none;
 }
 
-.failure-details {
-  margin: 8px 0;
+.result {
+  margin: 12px 0 16px;
+}
+
+.result:empty {
+  display: none;
+}
+
+.result a {
+  display: inline-block;
+  padding: 9px 14px;
+  color: var(--accent-fg);
+  font-weight: 600;
+  text-decoration: none;
+  background: var(--accent);
+  border-radius: 7px;
+}
+
+.result a:hover {
+  text-decoration: underline;
+}
+
+.result .muted {
+  margin: 8px 0 0;
   font-size: 12px;
 }
 
-.failure-details[hidden] {
-  display: none;
+.failure-details {
+  margin: 12px 0;
+  font-size: 12px;
+}
+
+.failure-details summary {
+  cursor: pointer;
+  font-weight: 600;
 }
 
 .failure-details li {
   overflow-wrap: anywhere;
+}
+
+#failure-more {
+  margin: 6px 0 0;
 }
 
 .summary {
@@ -180,21 +303,75 @@ progress {
   padding-left: 18px;
 }
 
-.summary[hidden] {
-  display: none;
+.saved {
+  margin: 16px 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.saved h2 {
+  margin: 0 0 6px;
+  font-size: 15px;
+}
+
+.saved p {
+  margin: 0 0 10px;
+}
+
+.saved-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.saved-secondary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+#saved-zip-hint {
+  margin: 8px 0 0;
+  font-size: 12px;
+}
+
+.confirm {
+  margin-top: 12px;
+  padding: 12px;
+  background: var(--danger-bg);
+  border: 1px solid var(--danger);
+  border-radius: 8px;
+}
+
+.confirm p {
+  margin: 0 0 10px;
 }
 
 .token-note {
   margin: 8px 0;
-  font-size: 12px;
   color: var(--muted);
+  font-size: 12px;
 }
 
-.token-export {
-  margin: 12px 0;
+details.token-export {
+  margin: 16px 0;
   padding: 10px 12px;
   border: 1px solid var(--border);
   border-radius: 7px;
+}
+
+details.token-export > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.token-export-body {
+  margin-top: 10px;
 }
 
 .token-export label {
@@ -205,12 +382,12 @@ progress {
 }
 
 .token-export .warning {
-  margin: 8px 0 0;
+  margin: 10px 0 0;
   padding: 8px 10px;
-  border-radius: 7px;
-  background: var(--warn-bg);
   color: var(--warn-fg);
   font-size: 12px;
+  background: var(--warn-bg);
+  border-radius: 7px;
 }
 
 .token-export .muted {
@@ -218,36 +395,25 @@ progress {
   font-size: 12px;
 }
 
-hr {
-  border: none;
+.token-export-body > :last-child {
+  margin-bottom: 0;
+}
+
+.privacy {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+body.popup .privacy {
+  margin: 12px 0 0;
+  padding-top: 10px;
   border-top: 1px solid var(--border);
-  margin: 14px 0 0;
 }
 
-#version {
-  margin: 8px 0 0;
-}
-
-.saved {
-  margin: 12px 0;
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: 7px;
-}
-
-.saved p {
-  margin: 0 0 8px;
-}
-
-.saved-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.saved[hidden],
-.saved-actions [hidden] {
-  display: none;
+details.privacy {
+  margin-top: 16px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
 }
 
 details.privacy summary {
@@ -259,32 +425,31 @@ details.privacy ul {
   padding-left: 18px;
 }
 
-.privacy {
-  font-size: 12px;
-  color: var(--muted);
+details.privacy p {
+  margin: 8px 0;
+}
+
+hr {
+  margin: 14px 0 0;
+  border: 0;
   border-top: 1px solid var(--border);
-  padding-top: 10px;
-  margin-bottom: 0;
 }
 
-#download a {
-  display: inline-block;
-  margin: 4px 0 12px;
-  font-weight: 600;
-  color: var(--accent);
+#version {
+  margin: 8px 0 0;
 }
 
-#picker {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 12px 0;
-}
+@media (max-width: 560px) {
+  body.app {
+    padding: 12px;
+  }
 
-#picker[hidden] {
-  display: none;
-}
+  .saved-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
 
-#picker button {
-  text-align: left;
+  .saved-actions button {
+    width: 100%;
+  }
 }

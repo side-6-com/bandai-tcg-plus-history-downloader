@@ -9,48 +9,43 @@
   <body class="app">
     <main>
       <h1 data-i18n="appTitle">Bandai TCG+ history</h1>
-      <p data-i18n="appIntro">
-        Downloads your own event list, event details, match histories and registered decklists into
-        a zip file. Nothing is uploaded anywhere.
+      <p class="intro" data-i18n="appIntro">
+        Save a copy of your Bandai TCG+ history — your events, match results and
+        registered decklists — as a zip file on this computer. Nothing is
+        uploaded anywhere.
       </p>
 
-      <div class="actions">
-        <button id="start" type="button" data-i18n="startButton">Download my history</button>
+      <p id="account" class="account" hidden></p>
+
+      <div id="main-actions" class="actions">
+        <button id="start" type="button" data-i18n="startButton" disabled>
+          Download my history
+        </button>
         <button id="stop" type="button" class="secondary" data-i18n="stopButton" hidden>
           Stop download
         </button>
       </div>
-      <p class="token-note" data-i18n="tokenNote"></p>
 
-      <section class="token-export">
-        <label>
-          <input id="include-token" type="checkbox" autocomplete="off" />
-          <span data-i18n="includeTokenLabel">Include my session token in the zip</span>
-        </label>
-        <p class="warning" role="note" data-i18n="includeTokenWarning"></p>
-        <p class="muted" data-i18n="includeTokenBenefit"></p>
-      </section>
-
-      <section id="saved" class="saved" hidden>
-        <p id="saved-info"></p>
-        <div class="saved-actions">
-          <button id="resume" type="button" data-i18n="resumeButton">Resume download</button>
-          <button id="saved-zip" type="button" class="secondary" data-i18n="savedZipButton">
-            Download zip of saved data
-          </button>
-          <button id="delete-saved" type="button" class="secondary" data-i18n="deleteSavedButton">
-            Delete saved data
+      <section id="setup" class="setup" hidden aria-labelledby="setup-title">
+        <h2 id="setup-title" data-i18n="setupTitle">Before you start</h2>
+        <p id="setup-message" aria-live="polite"></p>
+        <p class="muted" data-i18n="setupHint"></p>
+        <div class="actions">
+          <button id="open-site" type="button" data-i18n="openSite">Open Bandai TCG+</button>
+          <button id="retry" type="button" class="secondary" data-i18n="retryButton">
+            Try again
           </button>
         </div>
       </section>
-      <div id="picker" data-i18n-label="tabsLabel" hidden></div>
+
+      <p id="banner" class="banner" role="status" hidden></p>
 
       <section class="progress-block">
         <!-- Static until events are being processed: never animated, so it
              cannot suggest progress that has not happened. -->
-        <progress id="progress" max="1" value="0"></progress>
-        <p id="status" aria-live="polite" data-i18n="statusReady">
-          Ready. Nothing has been downloaded yet.
+        <progress id="progress" max="1" value="0" data-i18n-label="progressLabel"></progress>
+        <p id="status" aria-live="polite" data-i18n="statusChecking">
+          Checking your Bandai TCG+ sign-in…
         </p>
         <p id="event-detail" class="event-detail"></p>
         <p class="meta">
@@ -60,17 +55,65 @@
         <p id="deck-count" class="muted"></p>
       </section>
 
-      <p id="banner" class="banner" hidden></p>
-      <section id="summary" class="summary" hidden>
-        <h2 data-i18n="summaryTitle">Your history at a glance</h2>
+      <div id="download" class="result"></div>
+
+      <section id="saved" class="saved" hidden aria-labelledby="saved-title">
+        <h2 id="saved-title" data-i18n="savedTitle">Saved copy in this browser</h2>
+        <p id="saved-info"></p>
+        <div id="saved-choices">
+          <div class="saved-actions">
+            <button id="resume" type="button" data-i18n="resumeButton">Resume download</button>
+            <button id="saved-zip" type="button" class="secondary" data-i18n="savedZipButton">
+              Download saved zip
+            </button>
+          </div>
+          <p id="saved-zip-hint" class="muted" data-i18n="savedZipHint">
+            Uses the saved copy; it does not fetch new events.
+          </p>
+          <div class="saved-secondary">
+            <button id="start-over" type="button" class="quiet" data-i18n="startOverButton">
+              Start a new download
+            </button>
+            <button id="delete-saved" type="button" class="danger" data-i18n="deleteSavedButton">
+              Delete saved copy
+            </button>
+          </div>
+        </div>
+        <div id="confirm" class="confirm" role="alertdialog" aria-labelledby="confirm-text" hidden>
+          <p id="confirm-text"></p>
+          <div class="actions">
+            <button id="confirm-yes" type="button" class="danger"></button>
+            <button id="confirm-cancel" type="button" class="secondary" data-i18n="cancelButton">
+              Cancel
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section id="summary" class="summary" hidden aria-labelledby="summary-title">
+        <h2 id="summary-title" data-i18n="summaryTitle">Your history at a glance</h2>
         <ul id="summary-list"></ul>
         <p class="muted" data-i18n="summaryNote"></p>
       </section>
+
       <details id="failure-details" class="failure-details" hidden>
         <summary data-i18n="failuresTitle">Failed requests</summary>
         <ul id="failure-list"></ul>
+        <p id="failure-more" class="muted" hidden></p>
       </details>
-      <div id="download"></div>
+
+      <details class="token-export">
+        <summary data-i18n="tokenAdvanced">Advanced: include my session token in the zip</summary>
+        <div class="token-export-body">
+          <label>
+            <input id="include-token" type="checkbox" autocomplete="off" />
+            <span data-i18n="includeTokenLabel">Include my Bandai TCG+ session token in the zip</span>
+          </label>
+          <p class="warning" role="note" data-i18n="includeTokenWarning"></p>
+          <p class="muted" data-i18n="includeTokenBenefit"></p>
+          <p class="muted" data-i18n="tokenNote"></p>
+        </div>
+      </details>
 
       <details class="privacy">
         <summary data-i18n="privacyTitle">Exactly what the zip contains</summary>

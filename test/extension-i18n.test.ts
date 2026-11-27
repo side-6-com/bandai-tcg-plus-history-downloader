@@ -114,7 +114,9 @@ describe("translator", () => {
     expect(createTranslator(EN)("eventLine", { index: 3, total: 9, step: "s" })).toBe(
       "Event 3 of 9 · s",
     );
-    expect(createTranslator(loadCatalog("ja"), EN)("failuresCount", { count: 2 })).toBe("失敗：2");
+    expect(createTranslator(loadCatalog("ja"), EN)("failuresCount", { count: 2 })).toBe(
+      "失敗したリクエスト：2",
+    );
   });
 
   it("falls back to English for a key missing from the locale", () => {

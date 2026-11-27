@@ -44,8 +44,13 @@ function element<T extends HTMLElement>(id: string): T {
 
 const startButton = element<HTMLButtonElement>("start");
 const stopButton = element<HTMLButtonElement>("stop");
+const mainActions = element<HTMLDivElement>("main-actions");
+const setupSection = element<HTMLElement>("setup");
+const setupMessage = element<HTMLParagraphElement>("setup-message");
+const retryButton = element<HTMLButtonElement>("retry");
+const openSiteButton = element<HTMLButtonElement>("open-site");
+const accountLine = element<HTMLParagraphElement>("account");
 const includeToken = element<HTMLInputElement>("include-token");
-const picker = element<HTMLDivElement>("picker");
 const progressBar = element<HTMLProgressElement>("progress");
 const statusLine = element<HTMLParagraphElement>("status");
 const eventDetail = element<HTMLParagraphElement>("event-detail");
@@ -56,17 +61,38 @@ const banner = element<HTMLParagraphElement>("banner");
 const downloadArea = element<HTMLDivElement>("download");
 const failureDetails = element<HTMLDetailsElement>("failure-details");
 const failureList = element<HTMLUListElement>("failure-list");
+const failureMore = element<HTMLParagraphElement>("failure-more");
 const summarySection = element<HTMLElement>("summary");
 const summaryList = element<HTMLUListElement>("summary-list");
 const savedSection = element<HTMLElement>("saved");
 const savedInfo = element<HTMLParagraphElement>("saved-info");
+const savedChoices = element<HTMLDivElement>("saved-choices");
 const resumeButton = element<HTMLButtonElement>("resume");
 const savedZipButton = element<HTMLButtonElement>("saved-zip");
+const savedZipHint = element<HTMLParagraphElement>("saved-zip-hint");
+const startOverButton = element<HTMLButtonElement>("start-over");
 const deleteSavedButton = element<HTMLButtonElement>("delete-saved");
+const confirmSection = element<HTMLElement>("confirm");
+const confirmText = element<HTMLParagraphElement>("confirm-text");
+const confirmYes = element<HTMLButtonElement>("confirm-yes");
+const confirmCancel = element<HTMLButtonElement>("confirm-cancel");
 const versionLine = element<HTMLParagraphElement>("version");
 
 // Version, git sha and build date; written by renderBuildInfo at startup.
 void renderBuildInfo(versionLine);
+
+type AccountFailureReason = "no-tab" | "not-signed-in" | "expired" | "unavailable";
+
+type AccountResult =
+  | { ok: true; token: string; membershipNumber: string }
+  | { ok: false; reason: AccountFailureReason };
+
+const ACCOUNT_FAILURE_KEYS = {
+  "no-tab": "noTab",
+  "not-signed-in": "notSignedIn",
+  expired: "sessionExpired",
+  unavailable: "accountUnavailable",
+} as const;
 
 let blobURL: string | null = null;
 let running = false;
@@ -79,6 +105,21 @@ let baseIndex: number | null = null;
 let database: Awaited<ReturnType<typeof createIndexedDBStore>> | null = null;
 let displayedAccount: string | null = null;
 let refreshOnIdle = false;
+let hasSavedRun = false;
+let pendingConfirm: "delete" | "start-over" | null = null;
+let confirmTrigger: HTMLElement | null = null;
+/** Set by the popup's ?autostart=1 URL and consumed after the first check. */
+let pendingAutostart: "new" | "resume" | null = null;
+
+const autostartRequested =
+  new URLSearchParams(location.search).get("autostart") === "1";
+if (autostartRequested) {
+  try {
+    history.replaceState(null, "", location.pathname);
+  } catch {
+    // A page without a usable History API can still download.
+  }
+}
 
 function revokeBlobURL(): void {
   if (!blobURL) return;
@@ -95,17 +136,69 @@ function setProgress(value: number, max: number): void {
   progressBar.value = value;
 }
 
+function renderAccount(): void {
+  accountLine.hidden = displayedAccount === null;
+  accountLine.textContent = displayedAccount
+    ? t("signedInAs", { membership: displayedAccount })
+    : "";
+}
+
+function hideSetup(): void {
+  setupSection.hidden = true;
+}
+
+function showAccountProblem(reason: AccountFailureReason): void {
+  hideConfirm(false);
+  hasSavedRun = false;
+  setupSection.hidden = false;
+  setupMessage.textContent = t(ACCOUNT_FAILURE_KEYS[reason]);
+  mainActions.hidden = true;
+  savedSection.hidden = true;
+  accountLine.hidden = true;
+  statusLine.textContent = t("statusWaiting");
+  eventDetail.textContent = "";
+  eta.textContent = "";
+  failures.textContent = "";
+  deckCount.textContent = "";
+  document.title = t("appTitle");
+  showStorageWarning();
+}
+
+function hideConfirm(restoreFocus = true): void {
+  const trigger = confirmTrigger;
+  pendingConfirm = null;
+  confirmTrigger = null;
+  confirmSection.hidden = true;
+  savedChoices.hidden = false;
+  if (restoreFocus && trigger?.isConnected) trigger.focus();
+}
+
+function showConfirm(kind: "delete" | "start-over"): void {
+  if (!hasSavedRun || running) return;
+  pendingConfirm = kind;
+  confirmTrigger =
+    document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  confirmText.textContent = t(kind === "delete" ? "confirmDelete" : "confirmStartOver");
+  confirmYes.textContent = t(
+    kind === "delete" ? "deleteSavedButton" : "startOverButton",
+  );
+  savedChoices.hidden = true;
+  confirmSection.hidden = false;
+  confirmCancel.focus();
+}
+
 function resetForNewRun(): void {
   revokeBlobURL();
   offeredZip = null;
+  hideConfirm(false);
   downloadArea.replaceChildren();
-  picker.replaceChildren();
-  picker.hidden = true;
   banner.hidden = true;
   banner.textContent = "";
   deckCount.textContent = "";
   eta.textContent = "";
   failures.textContent = "";
+  failureMore.hidden = true;
+  failureMore.textContent = "";
   failureDetails.hidden = true;
   summarySection.hidden = true;
   summaryList.replaceChildren();
@@ -117,45 +210,56 @@ function resetForNewRun(): void {
   document.title = t("appTitle");
 }
 
+/**
+ * Storage is optional: downloads still work in memory, but a stopped run
+ * cannot be resumed. Keep that warning visible whenever the page resets.
+ */
+function showStorageWarning(): void {
+  if (database) return;
+  banner.hidden = false;
+  banner.textContent = t("storageUnavailable");
+}
+
 function showError(error: unknown): void {
+  if (error instanceof ExportBlockedError) {
+    statusLine.textContent = t("exportBlocked");
+    return;
+  }
   if (error instanceof BandaiRequestError && error.auth) {
     statusLine.textContent = t("sessionExpired");
     return;
   }
-  statusLine.textContent = error instanceof Error ? error.message : t("unexpectedError");
+  statusLine.textContent =
+    error instanceof Error
+      ? t("errorDetail", { message: error.message })
+      : t("unexpectedError");
+}
+
+function renderFailureCount(count: number): void {
+  failures.textContent = count > 0 ? t("failuresCount", { count }) : "";
 }
 
 /** The token and its verified membership number come from the same session. */
-async function acquireAccount(showStatus: boolean) {
-  const tab = await findAccountTab();
-  if (tab === null) {
-    if (showStatus) {
-      statusLine.textContent = t("noTab");
-      const openButton = document.createElement("button");
-      openButton.type = "button";
-      openButton.textContent = t("openSite");
-      openButton.addEventListener("click", () => {
-        window.open(BANDAI_SITE_URL, "_blank", "noopener");
-      });
-      picker.replaceChildren(openButton);
-      picker.hidden = false;
-    }
-    return null;
+async function acquireAccount(): Promise<AccountResult> {
+  let tab: number | null;
+  try {
+    tab = await findAccountTab();
+  } catch {
+    return { ok: false, reason: "unavailable" };
   }
+  if (tab === null) return { ok: false, reason: "no-tab" };
 
   const token = await readTokenFromTab(tab).catch(() => null);
-  if (!token) {
-    if (showStatus) statusLine.textContent = t("notSignedIn");
-    return null;
-  }
+  if (!token) return { ok: false, reason: "not-signed-in" };
+
   const account = await lookupAccount(token, fetch, DEFAULT_BASE_URL);
-  if ("membershipNumber" in account) return { token, ...account };
-  if (showStatus) {
-    statusLine.textContent = t(
-      account.reason === "expired" ? "sessionExpired" : "accountUnavailable",
-    );
+  if ("membershipNumber" in account) {
+    return { ok: true, token, membershipNumber: account.membershipNumber };
   }
-  return null;
+  return {
+    ok: false,
+    reason: account.reason === "expired" ? "expired" : "unavailable",
+  };
 }
 
 function handleProgress(progress: DownloadProgress): void {
@@ -171,7 +275,9 @@ function handleProgress(progress: DownloadProgress): void {
     setProgress(progress.index - 1 + stepsDone / 3, progress.total);
     statusLine.textContent = eventStatusLine(progress, t);
     eventDetail.textContent = eventDetailLine(progress);
-    document.title = progressTitle(progress.index, progress.total);
+    document.title = t("titleProgress", {
+      progress: progressTitle(progress.index, progress.total),
+    });
     if (baseIndex === null) baseIndex = progress.index;
     const remaining = etaText(
       Date.now() - runStartedAt,
@@ -186,7 +292,7 @@ function handleProgress(progress: DownloadProgress): void {
 
   eta.textContent = "";
   eventDetail.textContent = "";
-  failures.textContent = t("failuresCount", { count: progress.failures });
+  renderFailureCount(progress.failures);
   document.title = progress.complete ? t("titleDone") : t("titleIncomplete");
 }
 
@@ -245,6 +351,7 @@ function offerZip(
     offeredZip = null;
     downloadArea.replaceChildren();
     savedZipButton.hidden = false;
+    savedZipHint.hidden = false;
     return false;
   }
 
@@ -257,17 +364,13 @@ function offerZip(
   link.href = blobURL;
   link.download = zipFileName(membershipNumber, zip.at);
   link.textContent = t("downloadZip");
-  link.addEventListener("click", () => {
-    const url = blobURL;
-    if (!url) return;
-    setTimeout(() => {
-      URL.revokeObjectURL(url);
-      if (blobURL === url) blobURL = null;
-    }, 10_000);
-  });
-  downloadArea.replaceChildren(link);
+  const note = document.createElement("p");
+  note.className = "muted";
+  note.textContent = t("zipReadyNote");
+  downloadArea.replaceChildren(link, note);
   // The saved-data button would offer the same zip: keep one download action.
   savedZipButton.hidden = true;
+  savedZipHint.hidden = true;
   return true;
 }
 
@@ -340,6 +443,11 @@ function renderFailures(failureEntries: DownloadResult["manifest"]["failures"]):
   });
   failureList.replaceChildren(...rows);
   failureDetails.hidden = rows.length === 0;
+
+  const hiddenCount = Math.max(0, failureEntries.length - MAX_LISTED_FAILURES);
+  failureMore.hidden = hiddenCount === 0;
+  failureMore.textContent =
+    hiddenCount > 0 ? t("failureMore", { count: hiddenCount }) : "";
 }
 
 function finishRun(
@@ -352,15 +460,13 @@ function finishRun(
   eta.textContent = "";
   eventDetail.textContent = "";
   setProgress(counts.events, Math.max(counts.events, 1));
-  failures.textContent = t("failuresCount", { count: counts.failures });
+  renderFailureCount(counts.failures);
   deckCount.textContent = t("decksSaved", { count: counts.decksSaved });
 
   if (result.fatalError instanceof DownloadCancelledError) {
     statusLine.textContent = t("statusStopped");
-  } else if (result.fatalError instanceof BandaiRequestError && result.fatalError.auth) {
-    statusLine.textContent = t("sessionExpired");
   } else if (result.fatalError) {
-    statusLine.textContent = result.fatalError.message;
+    showError(result.fatalError);
   } else if (result.complete) {
     statusLine.textContent = t("doneComplete", { count: counts.events });
   } else {
@@ -371,7 +477,13 @@ function finishRun(
   renderFailures(result.manifest.failures);
   showSummary(files);
   const offered = offerZip(files, token, membershipNumber, result.manifest.generatedAt);
-  if (!result.complete && offered && !(result.fatalError instanceof DownloadCancelledError)) {
+  if (
+    !result.complete &&
+    offered &&
+    database !== null &&
+    counts.failures > 0 &&
+    !(result.fatalError instanceof DownloadCancelledError)
+  ) {
     banner.hidden = false;
     banner.textContent = t("bannerIncomplete", { count: counts.failures });
   }
@@ -383,15 +495,28 @@ function setBusy(busy: boolean): void {
   includeToken.disabled = busy;
   resumeButton.disabled = busy;
   savedZipButton.disabled = busy;
+  startOverButton.disabled = busy;
   deleteSavedButton.disabled = busy;
+  confirmYes.disabled = busy;
+  retryButton.disabled = busy;
   if (!busy && refreshOnIdle) void refreshAccountView();
 }
 
 function renderSaved(saved: SavedRunSummary | null): void {
+  hasSavedRun = saved !== null;
   savedSection.hidden = saved === null;
-  savedInfo.textContent = "";
-  startButton.textContent = t(saved ? "startOverButton" : "startButton");
-  if (!saved) return;
+  mainActions.hidden = saved !== null;
+  hideConfirm(false);
+  if (!saved) {
+    savedInfo.textContent = "";
+    // Keep a summary that belongs to a zip still offered above; otherwise it
+    // would describe data that no longer exists on this page.
+    if (!offeredZip) {
+      summarySection.hidden = true;
+      summaryList.replaceChildren();
+    }
+    return;
+  }
   const date = eventDate(saved.manifest.generatedAt) ?? "";
   savedInfo.textContent = saved.complete
     ? t("savedComplete", { date, events: saved.events })
@@ -402,11 +527,31 @@ function renderSaved(saved: SavedRunSummary | null): void {
       });
   // A finished download can still be topped up with events added since.
   resumeButton.textContent = t(saved.complete ? "updateButton" : "resumeButton");
+  // A zip link already on the page is the same download: do not offer both.
+  savedZipButton.hidden = offeredZip !== null;
+  savedZipHint.hidden = offeredZip !== null;
   // A finished download keeps its summary visible whenever the page is opened.
   // (Never hidden here: a run that just ended already showed its own.)
   if (saved.complete) showSummary(saved.files);
-  // A zip link already on the page is the same download: do not offer both.
-  savedZipButton.hidden = offeredZip !== null;
+}
+
+/**
+ * Re-reads the displayed account's saved copy after a run, including when the
+ * run threw before it could render a result. A storage read failure leaves the
+ * page usable rather than breaking the whole flow.
+ */
+async function refreshSavedPanel(): Promise<void> {
+  if (!displayedAccount) return;
+  if (!database) {
+    renderSaved(null);
+    return;
+  }
+  try {
+    const saved = summarizeSavedRun(await database.forAccount(displayedAccount).loadAll());
+    renderSaved(saved);
+  } catch {
+    renderSaved(null);
+  }
 }
 
 /**
@@ -414,7 +559,13 @@ function renderSaved(saved: SavedRunSummary | null): void {
  * The saved files themselves are local and need no session.
  */
 async function savedExportToken(membershipNumber: string): Promise<string | null> {
-  const tab = await findAccountTab();
+  let tab: number | null;
+  try {
+    tab = await findAccountTab();
+  } catch {
+    statusLine.textContent = t("accountUnavailable");
+    return null;
+  }
   if (tab === null) {
     statusLine.textContent = t("noTab");
     return null;
@@ -451,7 +602,6 @@ async function exportSaved(): Promise<void> {
     const files = await database.forAccount(membershipNumber).loadAll();
     const saved = summarizeSavedRun(files);
     if (!saved) {
-      resetForNewRun();
       renderSaved(null);
       statusLine.textContent = t("statusReady");
       return;
@@ -468,48 +618,71 @@ async function exportSaved(): Promise<void> {
   }
 }
 
-async function act(action: "new" | "resume" | "delete"): Promise<void> {
+/**
+ * Deletes only the saved copy already shown for the displayed account. It is
+ * local data, so no live Bandai session is needed; starting or resuming a run
+ * still re-verifies the account.
+ */
+async function deleteSaved(): Promise<void> {
+  if (running || !database || !displayedAccount) return;
+  const membershipNumber = displayedAccount;
+  setBusy(true);
+  try {
+    await database.forAccount(membershipNumber).clear();
+    renderSaved(null);
+    statusLine.textContent = t("savedDeleted");
+  } catch (error) {
+    showError(error);
+  } finally {
+    setBusy(false);
+  }
+}
+
+async function act(action: "new" | "resume"): Promise<void> {
   if (running) return;
   setBusy(true);
   const previousAccount = displayedAccount;
   resetForNewRun();
   renderSaved(null);
   displayedAccount = null;
+  renderAccount();
+  hideSetup();
 
   try {
-    const account = await acquireAccount(true);
-    if (!account) return;
+    const account = await acquireAccount();
+    if (!account.ok) {
+      showAccountProblem(account.reason);
+      return;
+    }
     const { token, membershipNumber } = account;
     const store = database?.forAccount(membershipNumber);
     const saved = store ? summarizeSavedRun(await store.loadAll()) : null;
     displayedAccount = membershipNumber;
-    renderSaved(saved);
+    renderAccount();
+    hideSetup();
 
     // A button on the previous account's view must never act on another
     // account's files. Show the newly verified account and let the user retry.
     if (previousAccount !== membershipNumber && (previousAccount || action !== "new" || saved)) {
+      renderSaved(saved);
+      showStorageWarning();
       statusLine.textContent = t("accountChanged");
       return;
     }
 
-    if (action === "delete") {
-      await store?.clear();
-      resetForNewRun();
+    if (action === "resume" && !saved) {
       renderSaved(null);
-      statusLine.textContent = t("savedDeleted");
-      return;
-    }
-
-    const resuming = action === "resume" ? saved : null;
-    if (action === "resume" && !resuming) {
+      showStorageWarning();
       statusLine.textContent = t("statusReady");
       return;
     }
+    const resuming = action === "resume" ? saved : null;
     if (!resuming) {
       await store?.clear();
-      renderSaved(null);
     }
+    renderSaved(null);
     resetForNewRun();
+    showStorageWarning();
     runStartedAt = Date.now();
 
     const controller = new AbortController();
@@ -535,9 +708,10 @@ async function act(action: "new" | "resume" | "delete"): Promise<void> {
     downloadController = null;
     stopButton.hidden = true;
     finishRun(result, storage.files, token, membershipNumber);
-    renderSaved(store ? summarizeSavedRun(await store.loadAll()) : null);
+    await refreshSavedPanel();
   } catch (error) {
     showError(error);
+    await refreshSavedPanel();
   } finally {
     downloadController = null;
     stopButton.hidden = true;
@@ -551,29 +725,42 @@ async function refreshAccountView(): Promise<void> {
 
   refreshOnIdle = false;
   setBusy(true);
+  if (displayedAccount === null) statusLine.textContent = t("statusChecking");
   try {
-    const account = await acquireAccount(false);
-    if (!account) return;
-    const { membershipNumber } = account;
-    if (membershipNumber === displayedAccount) return;
-
-    resetForNewRun();
-    renderSaved(null);
-    displayedAccount = null;
-    statusLine.textContent = t("statusReady");
-    if (database) {
-      const files = await database.forAccount(membershipNumber).loadAll();
-      renderSaved(summarizeSavedRun(files));
+    const account = await acquireAccount();
+    if (!account.ok) {
+      // A background check must not overwrite a finished run's status. Only
+      // when nothing is verified yet does the setup card take over; starting or
+      // resuming will re-check the session and show the reason there.
+      if (displayedAccount === null) showAccountProblem(account.reason);
+      return;
     }
+    const { membershipNumber } = account;
+    if (displayedAccount === membershipNumber) {
+      hideSetup();
+      return;
+    }
+
+    const changed = displayedAccount !== null;
+    const files = database
+      ? await database.forAccount(membershipNumber).loadAll()
+      : new Map<string, string>();
+    const saved = summarizeSavedRun(files);
+    resetForNewRun();
+    showStorageWarning();
     displayedAccount = membershipNumber;
+    renderAccount();
+    hideSetup();
+    renderSaved(saved);
+    statusLine.textContent = changed
+      ? t("accountChanged")
+      : t(saved ? "statusSaved" : "statusReady");
   } catch {
-    statusLine.textContent = t("accountUnavailable");
+    if (displayedAccount === null) showAccountProblem("unavailable");
   } finally {
     setBusy(false);
   }
 }
-
-window.addEventListener("focus", () => void refreshAccountView());
 
 startButton.addEventListener("click", () => void act("new"));
 includeToken.addEventListener("change", refreshZipOffer);
@@ -585,7 +772,27 @@ stopButton.addEventListener("click", () => {
 });
 resumeButton.addEventListener("click", () => void act("resume"));
 savedZipButton.addEventListener("click", () => void exportSaved());
-deleteSavedButton.addEventListener("click", () => void act("delete"));
+startOverButton.addEventListener("click", () => showConfirm("start-over"));
+deleteSavedButton.addEventListener("click", () => showConfirm("delete"));
+confirmCancel.addEventListener("click", () => hideConfirm());
+confirmYes.addEventListener("click", () => {
+  const kind = pendingConfirm;
+  hideConfirm(false);
+  if (kind === "delete") void deleteSaved();
+  else if (kind === "start-over") void act("new");
+});
+confirmSection.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") {
+    event.preventDefault();
+    hideConfirm();
+  }
+});
+openSiteButton.addEventListener("click", () => {
+  window.open(BANDAI_SITE_URL, "_blank", "noopener");
+});
+retryButton.addEventListener("click", () => void refreshAccountView());
+
+window.addEventListener("focus", () => void refreshAccountView());
 
 setBusy(true);
 void (async () => {
@@ -593,31 +800,54 @@ void (async () => {
     const page = await initPageI18n();
     locale = page.locale;
     t = page.t;
+    statusLine.textContent = t("statusChecking");
+
     let purged = new Set<string>();
     try {
       const store = await createIndexedDBStore();
       purged = await store.purgeExpired(SAVED_RUN_RETENTION_MS);
       database = store;
     } catch {
-      banner.hidden = false;
-      banner.textContent = t("storageUnavailable");
+      showStorageWarning();
     }
-    if (!database) return;
 
-    const account = await acquireAccount(false);
-    if (!account) return;
+    const account = await acquireAccount();
+    if (!account.ok) {
+      showAccountProblem(account.reason);
+      return;
+    }
     const { membershipNumber } = account;
-    const files = await database.forAccount(membershipNumber).loadAll();
     displayedAccount = membershipNumber;
-    renderSaved(summarizeSavedRun(files));
+    renderAccount();
+    hideSetup();
+    const files = database
+      ? await database.forAccount(membershipNumber).loadAll()
+      : new Map<string, string>();
+    const saved = summarizeSavedRun(files);
+    renderSaved(saved);
+    statusLine.textContent = saved ? t("statusSaved") : t("statusReady");
     if (purged.has(membershipNumber)) {
       banner.hidden = false;
       banner.textContent = t("savedExpired");
     }
+    if (autostartRequested) {
+      pendingAutostart = saved ? "resume" : "new";
+    }
   } catch (error) {
     showError(error);
   } finally {
+    const action = pendingAutostart;
+    pendingAutostart = null;
+    // A focus event during the initial check must not race the autostart run:
+    // start that run first, then let any queued refresh wait until it is idle.
+    const queuedRefresh = refreshOnIdle;
+    refreshOnIdle = false;
     setBusy(false);
+    if (action) {
+      void act(action);
+    } else if (queuedRefresh) {
+      void refreshAccountView();
+    }
   }
 })();
 

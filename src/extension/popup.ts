@@ -5,8 +5,7 @@ import type { Translate } from "./i18n";
 import { initPageI18n } from "./i18n/page";
 
 // Catalogs load asynchronously from the packaged JSON files; until then `t`
-// returns the key itself. The handler reads `t` at click time, long after the
-// catalogs are in.
+// returns the key itself.
 let t: Translate = (key) => key;
 
 function element<T extends HTMLElement>(id: string): T {
@@ -22,32 +21,52 @@ const versionLine = element<HTMLParagraphElement>("version");
 // Version, git sha and build date; written by renderBuildInfo at startup.
 void renderBuildInfo(versionLine);
 
+// Keep the button disabled until the catalogs are in, so the "Opening…" state
+// below is never shown as a raw key.
+startButton.disabled = true;
 void (async () => {
   t = (await initPageI18n()).t;
+  startButton.disabled = false;
 })();
 
 startButton.addEventListener("click", () => {
   const api = extensionApi();
+  message.textContent = "";
+  startButton.disabled = true;
+  startButton.textContent = t("openingButton");
+
+  const restore = () => {
+    startButton.disabled = false;
+    startButton.textContent = t("startButton");
+  };
+
   // Firefox drops the user gesture as soon as the handler awaits, so the
   // permission request must be issued synchronously, before any await.
-  const request = api.permissions.request({
-    origins: [...BANDAI_HOST_PERMISSIONS],
-  });
-  startButton.disabled = true;
+  let request: Promise<boolean>;
+  try {
+    request = api.permissions.request({
+      origins: [...BANDAI_HOST_PERMISSIONS],
+    });
+  } catch {
+    message.textContent = t("popupOpenFailed");
+    restore();
+    return;
+  }
 
   request
     .then(async (granted) => {
       if (!granted) {
         message.textContent = t("popupNeedAccess");
-        startButton.disabled = false;
+        restore();
         return;
       }
-      await api.tabs.create({ url: api.runtime.getURL("app.html") });
+      await api.tabs.create({ url: api.runtime.getURL("app.html?autostart=1") });
+      // If the popup is kept open by the browser, leave it usable.
+      restore();
       window.close();
     })
-    .catch((error: unknown) => {
-      message.textContent =
-        error instanceof Error ? error.message : t("popupOpenFailed");
-      startButton.disabled = false;
+    .catch(() => {
+      message.textContent = t("popupOpenFailed");
+      restore();
     });
 });

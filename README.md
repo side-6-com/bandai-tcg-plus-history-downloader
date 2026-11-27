@@ -99,7 +99,7 @@ may build on the same history. A one-off export does not need the token. The
 token is still never stored in the extension's IndexedDB, never written to
 `manifest.json`, and every downloaded response is still checked for it.
 
-Click the toolbar button and then **Download my history**. The popup requests
+Click the toolbar button and choose **Download my history**. The popup requests
 access to exactly two origins:
 
 - `https://www.bandai-tcg-plus.com/*` — to read the signed-in app's
@@ -108,10 +108,13 @@ access to exactly two origins:
 
 The request is raised from the click itself (Firefox drops the user gesture
 after an await), and only after it is granted does the popup open `app.html` in
-a new tab. That tab keeps running if the popup closes. The extension declares
-only the `scripting` permission, has no background script, and declares
-`incognito: "not_allowed"`. Safari controls private browsing access in its
-extension settings. Leave **Allow in Private Browsing** off.
+a new tab. The page starts the download automatically (or resumes the saved copy
+for the current account); if no signed-in Bandai tab is open, it shows setup
+steps with **Open Bandai TCG+** and **Try again** instead. That tab keeps running
+if the popup closes. The extension declares only the `scripting` permission, has
+no background script, and declares `incognito: "not_allowed"`. Safari controls
+private browsing access in its extension settings. Leave **Allow in Private
+Browsing** off.
 
 While a download runs, **Stop download** halts it immediately and keeps the
 partial run, so it can be resumed later without re-fetching completed events.
@@ -132,14 +135,16 @@ though this extension exposes no web-accessible resources to pages.
 Saved downloads are kept in the extension's IndexedDB under the TCG+
 membership number returned by the signed-in Bandai profile. The extension
 uses only the membership number from the profile response. The download page
-shows the account from the most recently used Bandai tab and rechecks it on
-focus. Resume, update and deletion verify the current account. Exporting the
-saved zip uses the account already shown and works without a Bandai tab; a tab
-is read only when the token option is ticked. A renewed session for
-the same membership number can resume its saved run. **Delete saved data**
-clears the current account's run. Uninstalling removes all saved data, and
-opening the download page purges runs with no writes in the last 30 days.
-Runs from versions before 0.3.0 stay unassigned until the retention cleanup.
+shows the signed-in membership number, loads the account from the most recently
+used Bandai tab and rechecks it on focus. Starting or resuming a download
+re-verifies the current account. Exporting or deleting the saved copy uses the
+account already shown, so both work after the Bandai tab is closed; a tab is
+read only when the token option is ticked. A renewed session for the same
+membership number can resume its saved run. **Delete saved copy** clears the
+displayed account's run after an inline confirmation. Uninstalling removes all
+saved data, and opening the download page purges runs with no writes in the last
+30 days. Runs from versions before 0.3.0 stay unassigned until the retention
+cleanup.
 Store review text, including why `scripting` is needed, is in
 [docs/store-justification.md](docs/store-justification.md).
 
@@ -172,7 +177,7 @@ first drafts and need review by native speakers before a store release.
   IndexedDB (no extra permission; web pages cannot see it). If the download stops
   (closed page, expired session, network), reopen the download page and choose
   **Resume download** (or **Check for new events** after a finished one): events already saved are not requested again. The copy stays
-  until you choose **Delete saved data** or **Start over**. It is personal data at
+  until you choose **Delete saved copy** or **Start a new download**. It is personal data at
   rest in your browser profile. The session token is never stored (the pages say so), and a response
   that echoes it is refused instead of saved.
 - After a download the page shows a brief summary (events attended, match and game record, win rate, first-place and top-quarter finishes). It re-implements a small subset of the side-6 `bandai-history` report in `src/extension/summary.ts` and is checked against that report's output in `test/extension-summary.test.ts`; if the report's counting rules change, regenerate `test/fixtures/go-report-overall.json`.
