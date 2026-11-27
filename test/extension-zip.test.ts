@@ -6,6 +6,8 @@ import {
   buildHistoryZip,
   ExportBlockedError,
   historyZipRoot,
+  TOKEN_FILE_NAME,
+  tokenFileContents,
   zipFileName,
 } from "../src/extension/zip";
 
@@ -35,16 +37,12 @@ describe("buildHistoryZip", () => {
   });
 
   it("names the download by membership number and UTC date", () => {
-    expect(zipFileName(MEMBERSHIP, RUN_MS)).toBe(
-      "bandai-tcg-history-0000935251-2026-08-22.zip",
-    );
+    expect(zipFileName(MEMBERSHIP, RUN_MS)).toBe("bandai-tcg-history-0000935251-2026-08-22.zip");
   });
 
   it("rejects a membership number that is not digits", () => {
     expect(() => zipFileName("../0000935251", RUN_MS)).toThrow(/invalid membership/);
-    expect(() => buildHistoryZip(new Map(), TOKEN, "abc", RUN_MS)).toThrow(
-      /invalid membership/,
-    );
+    expect(() => buildHistoryZip(new Map(), TOKEN, "abc", RUN_MS)).toThrow(/invalid membership/);
   });
 
   it("blocks the export when any entry contains the token", () => {
@@ -69,9 +67,7 @@ describe("buildHistoryZip", () => {
     const escaped = new Map([["manifest.json", JSON.stringify({ value: token })]]);
     const inName = new Map([[`raw/${token}.json`, "{}"]]);
 
-    expect(() => buildHistoryZip(escaped, token, MEMBERSHIP, RUN_MS)).toThrow(
-      ExportBlockedError,
-    );
+    expect(() => buildHistoryZip(escaped, token, MEMBERSHIP, RUN_MS)).toThrow(ExportBlockedError);
     expect(() => buildHistoryZip(inName, token, MEMBERSHIP, RUN_MS)).toThrow(ExportBlockedError);
   });
 
@@ -79,5 +75,52 @@ describe("buildHistoryZip", () => {
     const files = new Map([["manifest.json", "anything"]]);
     expect(() => assertNoTokenLeak(files, "")).not.toThrow();
     expect(buildHistoryZip(files, "", MEMBERSHIP, RUN_MS)).toBeInstanceOf(Uint8Array);
+  });
+
+  it("adds the credential file only when explicitly requested", () => {
+    const files = new Map([["manifest.json", '{"schemaVersion":2}\n']]);
+    const root = historyZipRoot(MEMBERSHIP, RUN_MS);
+
+    const without = unzipSync(buildHistoryZip(files, TOKEN, MEMBERSHIP, RUN_MS));
+    expect(without[`${root}/${TOKEN_FILE_NAME}`]).toBeUndefined();
+
+    const withToken = unzipSync(
+      buildHistoryZip(files, TOKEN, MEMBERSHIP, RUN_MS, {
+        includeToken: true,
+      }),
+    );
+    expect(JSON.parse(strFromU8(withToken[`${root}/${TOKEN_FILE_NAME}`]))).toEqual({
+      schemaVersion: 1,
+      token: TOKEN,
+      membershipNumber: MEMBERSHIP,
+      exportedAt: "2026-08-22T23:59:00.000Z",
+    });
+  });
+
+  it("still blocks a leaked token when the credential file is included", () => {
+    const files = new Map([["manifest.json", `{"leaked":"${TOKEN}"}\n`]]);
+    expect(() => buildHistoryZip(files, TOKEN, MEMBERSHIP, RUN_MS, { includeToken: true })).toThrow(
+      ExportBlockedError,
+    );
+  });
+
+  it("refuses to include a missing token", () => {
+    expect(() =>
+      buildHistoryZip(new Map(), null, MEMBERSHIP, RUN_MS, {
+        includeToken: true,
+      }),
+    ).toThrow(/no session token/);
+  });
+});
+
+describe("tokenFileContents", () => {
+  it("is stable JSON with a schema version and matching membership", () => {
+    expect(JSON.parse(tokenFileContents(TOKEN, MEMBERSHIP, RUN_MS))).toEqual({
+      schemaVersion: 1,
+      token: TOKEN,
+      membershipNumber: MEMBERSHIP,
+      exportedAt: "2026-08-22T23:59:00.000Z",
+    });
+    expect(() => tokenFileContents(TOKEN, "abc", RUN_MS)).toThrow(/invalid membership/);
   });
 });

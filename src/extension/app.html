@@ -10,26 +10,31 @@
     <main>
       <h1 data-i18n="appTitle">Bandai TCG+ history</h1>
       <p data-i18n="appIntro">
-        Downloads your own event list, event details, match histories and
-        registered decklists into a zip file. Nothing is uploaded anywhere.
+        Downloads your own event list, event details, match histories and registered decklists into
+        a zip file. Nothing is uploaded anywhere.
       </p>
 
       <div class="actions">
-        <button id="start" type="button" data-i18n="startButton">
-          Download my history
-        </button>
+        <button id="start" type="button" data-i18n="startButton">Download my history</button>
         <button id="stop" type="button" class="secondary" data-i18n="stopButton" hidden>
           Stop download
         </button>
       </div>
       <p class="token-note" data-i18n="tokenNote"></p>
 
+      <section class="token-export">
+        <label>
+          <input id="include-token" type="checkbox" autocomplete="off" />
+          <span data-i18n="includeTokenLabel">Include my session token in the zip</span>
+        </label>
+        <p class="warning" role="note" data-i18n="includeTokenWarning"></p>
+        <p class="muted" data-i18n="includeTokenBenefit"></p>
+      </section>
+
       <section id="saved" class="saved" hidden>
         <p id="saved-info"></p>
         <div class="saved-actions">
-          <button id="resume" type="button" data-i18n="resumeButton">
-            Resume download
-          </button>
+          <button id="resume" type="button" data-i18n="resumeButton">Resume download</button>
           <button id="saved-zip" type="button" class="secondary" data-i18n="savedZipButton">
             Download zip of saved data
           </button>
@@ -78,6 +83,7 @@
           <li data-i18n="privacyOpponents"></li>
           <li data-i18n="privacyDecks"></li>
           <li data-i18n="privacyNot"></li>
+          <li data-i18n="privacyToken"></li>
         </ul>
         <p data-i18n="privacySaved"></p>
         <p data-i18n="privacyCare"></p>

@@ -56,9 +56,18 @@ describe("locale catalogs", () => {
     const keys = Object.keys(EN).filter((k) => k.startsWith("privacy"));
     expect(keys.sort()).toEqual(
       [
-        "privacyAccount", "privacyCare", "privacyDecks", "privacyEvents",
-        "privacyIntro", "privacyMatches", "privacyNot", "privacyOpponents",
-        "privacySaved", "privacyTeam", "privacyTitle",
+        "privacyAccount",
+        "privacyCare",
+        "privacyDecks",
+        "privacyEvents",
+        "privacyIntro",
+        "privacyMatches",
+        "privacyNot",
+        "privacyOpponents",
+        "privacySaved",
+        "privacyTeam",
+        "privacyTitle",
+        "privacyToken",
       ].sort(),
     );
   });

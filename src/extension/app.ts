@@ -44,6 +44,7 @@ function element<T extends HTMLElement>(id: string): T {
 
 const startButton = element<HTMLButtonElement>("start");
 const stopButton = element<HTMLButtonElement>("stop");
+const includeToken = element<HTMLInputElement>("include-token");
 const picker = element<HTMLDivElement>("picker");
 const progressBar = element<HTMLProgressElement>("progress");
 const statusLine = element<HTMLParagraphElement>("status");
@@ -96,6 +97,7 @@ function setProgress(value: number, max: number): void {
 
 function resetForNewRun(): void {
   revokeBlobURL();
+  offeredZip = null;
   downloadArea.replaceChildren();
   picker.replaceChildren();
   picker.hidden = true;
@@ -149,7 +151,9 @@ async function acquireAccount(showStatus: boolean) {
   const account = await lookupAccount(token, fetch, DEFAULT_BASE_URL);
   if ("membershipNumber" in account) return { token, ...account };
   if (showStatus) {
-    statusLine.textContent = t(account.reason === "expired" ? "sessionExpired" : "accountUnavailable");
+    statusLine.textContent = t(
+      account.reason === "expired" ? "sessionExpired" : "accountUnavailable",
+    );
   }
   return null;
 }
@@ -192,6 +196,18 @@ function runTime(generatedAt: string): number {
   return Number.isFinite(parsed) ? parsed : Date.now();
 }
 
+/**
+ * What the current zip was built from. Kept so toggling the token option after
+ * a run rebuilds the offered download with the same files instead of leaving a
+ * link whose contents no longer match the checkbox.
+ */
+let offeredZip: {
+  files: ReadonlyMap<string, string>;
+  token: string | null;
+  membershipNumber: string;
+  generatedAt: string;
+} | null = null;
+
 /** Returns false when the leak guard blocked the export. */
 function offerZip(
   files: ReadonlyMap<string, string>,
@@ -199,18 +215,23 @@ function offerZip(
   membershipNumber: string,
   generatedAt: string,
 ): boolean {
+  offeredZip = { files, token, membershipNumber, generatedAt };
   const nowMs = runTime(generatedAt);
   let bytes: Uint8Array;
   try {
-    bytes = buildHistoryZip(files, token, membershipNumber, nowMs);
+    bytes = buildHistoryZip(files, token, membershipNumber, nowMs, {
+      includeToken: includeToken.checked,
+    });
   } catch (error) {
     if (error instanceof ExportBlockedError) {
+      downloadArea.replaceChildren();
       statusLine.textContent = t("exportBlocked");
       return false;
     }
     throw error;
   }
 
+  revokeBlobURL();
   blobURL = URL.createObjectURL(
     new Blob([bytes.buffer as ArrayBuffer], { type: "application/zip" }),
   );
@@ -228,6 +249,13 @@ function offerZip(
   });
   downloadArea.replaceChildren(link);
   return true;
+}
+
+/** Rebuilds the current zip when the token option changes. */
+function refreshZipOffer(): void {
+  if (!offeredZip) return;
+  const { files, token, membershipNumber, generatedAt } = offeredZip;
+  offerZip(files, token, membershipNumber, generatedAt);
 }
 
 /** Brief report of what was downloaded; never blocks the download itself. */
@@ -308,6 +336,7 @@ function finishRun(
 function setBusy(busy: boolean): void {
   running = busy;
   startButton.disabled = busy;
+  includeToken.disabled = busy;
   resumeButton.disabled = busy;
   savedZipButton.disabled = busy;
   deleteSavedButton.disabled = busy;
@@ -392,11 +421,12 @@ async function act(action: "new" | "resume" | "export" | "delete"): Promise<void
 
     const storage = createPersistentStorage(store ?? null, resuming?.files, token);
     const result = await downloadHistory({
-      fetch: (request) => fetch(request, {
-        redirect: "error",
-        credentials: "omit",
-        cache: "no-store",
-      }),
+      fetch: (request) =>
+        fetch(request, {
+          redirect: "error",
+          credentials: "omit",
+          cache: "no-store",
+        }),
       storage,
       authToken: token,
       onProgressEvent: handleProgress,
@@ -448,6 +478,7 @@ async function refreshAccountView(): Promise<void> {
 window.addEventListener("focus", () => void refreshAccountView());
 
 startButton.addEventListener("click", () => void act("new"));
+includeToken.addEventListener("change", refreshZipOffer);
 stopButton.addEventListener("click", () => {
   if (!downloadController) return;
   downloadController.abort();

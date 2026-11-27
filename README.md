@@ -81,6 +81,24 @@ JSON and are fetched at runtime.
   Safari ZIP contains the WebExtension files for packaging. App Store
   distribution requires Apple signing and submission.
 
+### Opt-in token sharing
+
+The download page has a checkbox, **Include my Bandai TCG+ session token in the
+zip**. It is off by default and only adds `side6-token.json` beside the
+manifest (see [docs/output-format.md](docs/output-format.md)).
+
+> **Warning.** The session token is equivalent to handing over your Bandai TCG+
+> login and password. Anyone who has it can act as you: sign up for events,
+> cancel your entries, read or change your account data. Only include it when
+> you are giving the zip to someone you trust completely.
+
+Including it is what allows an unattended update run: side-6 can refresh new
+events and match histories without asking you to download a zip each time, and
+a future, more granular match analysis (for example, how long your games take)
+may build on the same history. A one-off export does not need the token. The
+token is still never stored in the extension's IndexedDB, never written to
+`manifest.json`, and every downloaded response is still checked for it.
+
 Click the toolbar button and then **Download my history**. The popup requests
 access to exactly two origins:
 
@@ -100,9 +118,11 @@ partial run, so it can be resumed later without re-fetching completed events.
 
 The token is read with `scripting.executeScript` in the tab's isolated world
 (never the main world) and is held in a local variable for one run. It is not
-stored, logged, or written to the zip. Every exported file is checked for the
-token first; if it ever appeared, the export is blocked. The extension page's
-own `fetch` talks to the API directly with no custom `User-Agent`.
+stored or logged. Every downloaded file is checked for the token first; if it
+ever appears, the export is blocked. The only place the token can be written is
+the opt-in `side6-token.json`, added after that check when the user ticks the
+checkbox. The extension page's own `fetch` talks to the API directly with no
+custom `User-Agent`.
 
 The resulting zip is personal data: it includes opponents' names and membership
 numbers. Nothing is uploaded anywhere. Firefox gives every install its own

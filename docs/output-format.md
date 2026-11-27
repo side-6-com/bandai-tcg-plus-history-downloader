@@ -20,6 +20,34 @@ The browser extension wraps this same tree in a zip: the file is named
 `<membership>/bandai-tcg-history-<yyyy-mm-dd>/`. The date is the run's UTC
 date.
 
+## Opt-in session token
+
+The extension can add one file the CLI never writes:
+
+```
+<membership>/bandai-tcg-history-<yyyy-mm-dd>/side6-token.json
+```
+
+It is written only when the user ticks **Include my Bandai TCG+ session token
+in the zip**:
+
+```json
+{
+  "schemaVersion": 1,
+  "token": "<X-Authentication value>",
+  "membershipNumber": "<membership>",
+  "exportedAt": "<RFC 3339>"
+}
+```
+
+`membershipNumber` must be the zip's membership directory. The file is outside
+`generations/` so no reader that follows the manifest can mistake it for a
+Bandai response. It is never stored in the extension's IndexedDB, never written
+to `manifest.json`, and the extension still blocks the export if any downloaded
+response contains the token. A reader that does not want the token ignores the
+file; side-6's `bandai-history-sync import --staging` stages it and never copies
+it into the archive, and the Go collector accepts and ignores it.
+
 Every response body is stored in full and byte-for-byte as received. Each run
 gets a fresh `<generation>` directory, so a new download never overwrites the
 raw files an older manifest still points at. Every file is written to a

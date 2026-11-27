@@ -31,7 +31,11 @@
 
 body {
   margin: 0;
-  font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+  font:
+    14px/1.5 system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
   color: var(--fg);
   background: var(--bg);
 }
@@ -184,6 +188,34 @@ progress {
   margin: 8px 0;
   font-size: 12px;
   color: var(--muted);
+}
+
+.token-export {
+  margin: 12px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+}
+
+.token-export label {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.token-export .warning {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: var(--warn-bg);
+  color: var(--warn-fg);
+  font-size: 12px;
+}
+
+.token-export .muted {
+  margin: 8px 0 0;
+  font-size: 12px;
 }
 
 hr {
