@@ -7,7 +7,7 @@ export const ZIP_FILE_PREFIX = "bandai-tcg-history";
  * `generations/` so it is never mistaken for a Bandai response, and ignored by
  * every reader that only follows the manifest.
  */
-export const TOKEN_FILE_NAME = "side6-token.json";
+export const TOKEN_FILE_NAME = "bandai-tcg-plus-token.json";
 
 const MEMBERSHIP_NUMBER = /^[0-9]{1,32}$/;
 

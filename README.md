@@ -84,7 +84,7 @@ JSON and are fetched at runtime.
 ### Opt-in token sharing
 
 The download page has a checkbox, **Include my Bandai TCG+ session token in the
-zip**. It is off by default and only adds `side6-token.json` beside the
+zip**. It is off by default and only adds `bandai-tcg-plus-token.json` beside the
 manifest (see [docs/output-format.md](docs/output-format.md)).
 
 > **Warning.** The session token is equivalent to handing over your Bandai TCG+
@@ -120,7 +120,7 @@ The token is read with `scripting.executeScript` in the tab's isolated world
 (never the main world) and is held in a local variable for one run. It is not
 stored or logged. Every downloaded file is checked for the token first; if it
 ever appears, the export is blocked. The only place the token can be written is
-the opt-in `side6-token.json`, added after that check when the user ticks the
+the opt-in `bandai-tcg-plus-token.json`, added after that check when the user ticks the
 checkbox. The extension page's own `fetch` talks to the API directly with no
 custom `User-Agent`.
 

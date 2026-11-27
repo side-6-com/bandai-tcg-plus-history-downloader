@@ -25,7 +25,7 @@ date.
 The extension can add one file the CLI never writes:
 
 ```
-<membership>/bandai-tcg-history-<yyyy-mm-dd>/side6-token.json
+<membership>/bandai-tcg-history-<yyyy-mm-dd>/bandai-tcg-plus-token.json
 ```
 
 It is written only when the user ticks **Include my Bandai TCG+ session token
