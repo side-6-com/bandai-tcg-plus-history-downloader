@@ -731,7 +731,7 @@ async function act(action: "new" | "resume"): Promise<void> {
  * normal refresh path; failures stay silent because the setup card already
  * explains them, and **Try again** remains as the manual fallback.
  */
-const AUTO_RETRY_INTERVAL_MS = 2_000;
+const AUTO_RETRY_INTERVAL_MS = 250;
 const AUTO_RETRY_TIMEOUT_MS = 5 * 60_000;
 
 function stopAutoRetry(): void {
