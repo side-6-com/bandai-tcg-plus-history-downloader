@@ -52,7 +52,7 @@
   "deleteSavedButton": "保存済みデータを削除",
   "savedComplete": "{date} に完了したダウンロードがこのブラウザに保存されています（{events} 件のイベント）。",
   "savedIncomplete": "{date} のダウンロードがこのブラウザに保存されていますが、未完了です：{total} 件中 {done} 件のイベントが完了しています。",
-  "savedZipReady": "保存済みダウンロードの zip を用意しました。",
+  "savedZipReady": "保存済みの zip をダウンロードしています。",
   "savedDeleted": "保存済みデータを削除しました。",
   "savedExpired": "保存済みデータは30日以上経過していたため削除されました。",
   "storageUnavailable": "このブラウザにはダウンロードのコピーを保持できないため、中断した場合は再開できません。",

@@ -52,7 +52,7 @@
   "deleteSavedButton": "删除已保存数据",
   "savedComplete": "此浏览器已保存 {date} 完成的下载（{events} 场活动）。",
   "savedIncomplete": "此浏览器已保存 {date} 的下载，但尚未完成：{total} 场活动中已完成 {done} 场。",
-  "savedZipReady": "已保存下载的 zip 已准备好。",
+  "savedZipReady": "正在下载已保存的 zip。",
   "savedDeleted": "已删除保存的数据。",
   "savedExpired": "保存的数据已超过30天，已被删除。",
   "storageUnavailable": "此浏览器无法保留下载的副本，因此中断后无法继续。",

@@ -208,6 +208,31 @@ let offeredZip: {
   generatedAt: string;
 } | null = null;
 
+/**
+ * Zip bytes for the given run, or null when the leak guard blocked the export.
+ * The token is needed only for the opt-in credential file and the leak check.
+ */
+function buildZip(
+  files: ReadonlyMap<string, string>,
+  token: string | null,
+  membershipNumber: string,
+  generatedAt: string,
+): { bytes: Uint8Array; at: number } | null {
+  const at = runTime(generatedAt);
+  try {
+    const bytes = buildHistoryZip(files, token, membershipNumber, at, {
+      includeToken: includeToken.checked,
+    });
+    return { bytes, at };
+  } catch (error) {
+    if (error instanceof ExportBlockedError) {
+      statusLine.textContent = t("exportBlocked");
+      return null;
+    }
+    throw error;
+  }
+}
+
 /** Returns false when the leak guard blocked the export. */
 function offerZip(
   files: ReadonlyMap<string, string>,
@@ -215,29 +240,22 @@ function offerZip(
   membershipNumber: string,
   generatedAt: string,
 ): boolean {
-  offeredZip = { files, token, membershipNumber, generatedAt };
-  const nowMs = runTime(generatedAt);
-  let bytes: Uint8Array;
-  try {
-    bytes = buildHistoryZip(files, token, membershipNumber, nowMs, {
-      includeToken: includeToken.checked,
-    });
-  } catch (error) {
-    if (error instanceof ExportBlockedError) {
-      downloadArea.replaceChildren();
-      statusLine.textContent = t("exportBlocked");
-      return false;
-    }
-    throw error;
+  const zip = buildZip(files, token, membershipNumber, generatedAt);
+  if (!zip) {
+    offeredZip = null;
+    downloadArea.replaceChildren();
+    savedZipButton.hidden = false;
+    return false;
   }
 
+  offeredZip = { files, token, membershipNumber, generatedAt };
   revokeBlobURL();
   blobURL = URL.createObjectURL(
-    new Blob([bytes.buffer as ArrayBuffer], { type: "application/zip" }),
+    new Blob([zip.bytes.buffer as ArrayBuffer], { type: "application/zip" }),
   );
   const link = document.createElement("a");
   link.href = blobURL;
-  link.download = zipFileName(membershipNumber, nowMs);
+  link.download = zipFileName(membershipNumber, zip.at);
   link.textContent = t("downloadZip");
   link.addEventListener("click", () => {
     const url = blobURL;
@@ -248,6 +266,32 @@ function offerZip(
     }, 10_000);
   });
   downloadArea.replaceChildren(link);
+  // The saved-data button would offer the same zip: keep one download action.
+  savedZipButton.hidden = true;
+  return true;
+}
+
+/** Downloads the zip immediately instead of offering another link to click. */
+function downloadZipNow(
+  files: ReadonlyMap<string, string>,
+  token: string | null,
+  membershipNumber: string,
+  generatedAt: string,
+): boolean {
+  const zip = buildZip(files, token, membershipNumber, generatedAt);
+  if (!zip) return false;
+
+  const url = URL.createObjectURL(
+    new Blob([zip.bytes.buffer as ArrayBuffer], { type: "application/zip" }),
+  );
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = zipFileName(membershipNumber, zip.at);
+  link.hidden = true;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
   return true;
 }
 
@@ -361,10 +405,70 @@ function renderSaved(saved: SavedRunSummary | null): void {
   // A finished download keeps its summary visible whenever the page is opened.
   // (Never hidden here: a run that just ended already showed its own.)
   if (saved.complete) showSummary(saved.files);
-  savedZipButton.hidden = false;
+  // A zip link already on the page is the same download: do not offer both.
+  savedZipButton.hidden = offeredZip !== null;
 }
 
-async function act(action: "new" | "resume" | "export" | "delete"): Promise<void> {
+/**
+ * Token for the displayed account, read only when the user opted to include it.
+ * The saved files themselves are local and need no session.
+ */
+async function savedExportToken(membershipNumber: string): Promise<string | null> {
+  const tab = await findAccountTab();
+  if (tab === null) {
+    statusLine.textContent = t("noTab");
+    return null;
+  }
+  const token = await readTokenFromTab(tab).catch(() => null);
+  if (!token) {
+    statusLine.textContent = t("notSignedIn");
+    return null;
+  }
+  const account = await lookupAccount(token, fetch, DEFAULT_BASE_URL);
+  if (!("membershipNumber" in account)) {
+    statusLine.textContent = t(
+      account.reason === "expired" ? "sessionExpired" : "accountUnavailable",
+    );
+    return null;
+  }
+  if (account.membershipNumber !== membershipNumber) {
+    statusLine.textContent = t("accountChanged");
+    return null;
+  }
+  return token;
+}
+
+/**
+ * Downloads the saved run for the account already shown on the page. The files
+ * live in IndexedDB, so this works without a Bandai tab unless the user asked
+ * for the session token to be included.
+ */
+async function exportSaved(): Promise<void> {
+  if (running || !database || !displayedAccount) return;
+  const membershipNumber = displayedAccount;
+  setBusy(true);
+  try {
+    const files = await database.forAccount(membershipNumber).loadAll();
+    const saved = summarizeSavedRun(files);
+    if (!saved) {
+      resetForNewRun();
+      renderSaved(null);
+      statusLine.textContent = t("statusReady");
+      return;
+    }
+    const token = includeToken.checked ? await savedExportToken(membershipNumber) : null;
+    if (includeToken.checked && !token) return;
+    if (downloadZipNow(files, token, membershipNumber, saved.manifest.generatedAt)) {
+      statusLine.textContent = t("savedZipReady");
+    }
+  } catch (error) {
+    showError(error);
+  } finally {
+    setBusy(false);
+  }
+}
+
+async function act(action: "new" | "resume" | "delete"): Promise<void> {
   if (running) return;
   setBusy(true);
   const previousAccount = displayedAccount;
@@ -388,12 +492,6 @@ async function act(action: "new" | "resume" | "export" | "delete"): Promise<void
       return;
     }
 
-    if (action === "export") {
-      if (saved && offerZip(saved.files, token, membershipNumber, saved.manifest.generatedAt)) {
-        statusLine.textContent = t("savedZipReady");
-      }
-      return;
-    }
     if (action === "delete") {
       await store?.clear();
       resetForNewRun();
@@ -486,7 +584,7 @@ stopButton.addEventListener("click", () => {
   statusLine.textContent = t("statusStopping");
 });
 resumeButton.addEventListener("click", () => void act("resume"));
-savedZipButton.addEventListener("click", () => void act("export"));
+savedZipButton.addEventListener("click", () => void exportSaved());
 deleteSavedButton.addEventListener("click", () => void act("delete"));
 
 setBusy(true);

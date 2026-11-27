@@ -52,7 +52,7 @@
   "deleteSavedButton": "Padam data tersimpan",
   "savedComplete": "Muat turun yang selesai pada {date} disimpan dalam pelayar ini ({events} acara).",
   "savedIncomplete": "Muat turun pada {date} disimpan dalam pelayar ini tetapi belum selesai: {done} daripada {total} acara telah lengkap.",
-  "savedZipReady": "Zip muat turun tersimpan sudah sedia.",
+  "savedZipReady": "Memuat turun zip yang disimpan.",
   "savedDeleted": "Data tersimpan telah dipadam.",
   "savedExpired": "Data tersimpan telah dipadam kerana lebih 30 hari.",
   "storageUnavailable": "Pelayar ini tidak dapat menyimpan salinan muat turun, jadi ia tidak boleh disambung jika terhenti.",

@@ -52,7 +52,7 @@
   "deleteSavedButton": "Delete saved data",
   "savedComplete": "A finished download from {date} is saved in this browser ({events} events).",
   "savedIncomplete": "A download from {date} is saved in this browser but not finished: {done} of {total} events are complete.",
-  "savedZipReady": "Zip of the saved download is ready.",
+  "savedZipReady": "Downloading the saved zip.",
   "savedDeleted": "Saved data deleted.",
   "savedExpired": "Saved data was deleted because it was more than 30 days old.",
   "storageUnavailable": "This browser cannot keep a copy of the download, so it cannot be resumed if it stops.",

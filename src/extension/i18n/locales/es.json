@@ -52,7 +52,7 @@
   "deleteSavedButton": "Eliminar datos guardados",
   "savedComplete": "En este navegador hay guardada una descarga terminada el {date} ({events} eventos).",
   "savedIncomplete": "En este navegador hay guardada una descarga del {date} sin terminar: {done} de {total} eventos completos.",
-  "savedZipReady": "El zip de la descarga guardada está listo.",
+  "savedZipReady": "Descargando el zip guardado.",
   "savedDeleted": "Datos guardados eliminados.",
   "savedExpired": "Los datos guardados se eliminaron porque tenían más de 30 días.",
   "storageUnavailable": "Este navegador no puede guardar una copia de la descarga, así que no podrá reanudarse si se interrumpe.",
