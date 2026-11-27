@@ -110,9 +110,10 @@ The request is raised from the click itself (Firefox drops the user gesture
 after an await), and only after it is granted does the popup open `app.html` in
 a new tab. The page starts the download automatically (or resumes the saved copy
 for the current account); if no signed-in Bandai tab is open, it shows setup
-steps with **Open Bandai TCG+**, which opens the site in a background tab and
-keeps checking for the sign-in, plus **Try again** as a manual fallback. The
-page keeps running if the popup closes. The extension declares only the `scripting` permission, has
+steps with **Open Bandai TCG+**, which opens the site in a background tab,
+checks for the session right away and again when the tab loads, and keeps
+polling for the sign-in, plus **Try again** as a manual fallback. The page keeps
+running if the popup closes. The extension declares only the `scripting` permission, has
 no background script, and declares `incognito: "not_allowed"`. Safari controls
 private browsing access in its extension settings. Leave **Allow in Private
 Browsing** off.

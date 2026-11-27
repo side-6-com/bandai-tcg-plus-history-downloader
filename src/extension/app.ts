@@ -727,17 +727,62 @@ async function act(action: "new" | "resume"): Promise<void> {
 
 /**
  * The site opens in a background tab, so the user signs in there while this
- * page keeps the foreground. Poll the session until it appears, then run the
- * normal refresh path; failures stay silent because the setup card already
- * explains them, and **Try again** remains as the manual fallback.
+ * page keeps the foreground. Check immediately (the browser likely keeps the
+ * session), again when the new tab finishes loading, then poll until it
+ * appears. Failures stay silent because the setup card already explains them,
+ * and **Try again** remains as the manual fallback.
  */
 const AUTO_RETRY_INTERVAL_MS = 250;
 const AUTO_RETRY_TIMEOUT_MS = 5 * 60_000;
 
+/** The tab opened by the setup card; its first load can reveal the session. */
+let watchedTabId: number | null = null;
+
+function unwatchAutoRetryTab(): void {
+  if (watchedTabId === null) return;
+  extensionApi().tabs.onUpdated.removeListener(handleWatchedTabUpdate);
+  watchedTabId = null;
+}
+
+function watchAutoRetryTab(tabId: number): void {
+  unwatchAutoRetryTab();
+  watchedTabId = tabId;
+  extensionApi().tabs.onUpdated.addListener(handleWatchedTabUpdate);
+}
+
+function handleWatchedTabUpdate(tabId: number, changeInfo: { status?: string }): void {
+  if (tabId !== watchedTabId || changeInfo.status !== "complete") return;
+  unwatchAutoRetryTab();
+  runAutoRetryCheck();
+}
+
 function stopAutoRetry(): void {
+  unwatchAutoRetryTab();
   if (autoRetryTimer === null) return;
   clearInterval(autoRetryTimer);
   autoRetryTimer = null;
+}
+
+/**
+ * One silent check: the setup card already explains failures, and a passed
+ * check is handed to refreshAccountView so the session is not looked up twice.
+ */
+function runAutoRetryCheck(): void {
+  if (displayedAccount !== null) {
+    stopAutoRetry();
+    return;
+  }
+  if (running || autoRetryBusy) return;
+  autoRetryBusy = true;
+  void (async () => {
+    try {
+      const account = await acquireAccount().catch(() => null);
+      if (!account?.ok) return;
+      await refreshAccountView(account);
+    } finally {
+      autoRetryBusy = false;
+    }
+  })();
 }
 
 function startAutoRetry(): void {
@@ -748,21 +793,11 @@ function startAutoRetry(): void {
       stopAutoRetry();
       return;
     }
-    if (running || autoRetryBusy) return;
-    autoRetryBusy = true;
-    void (async () => {
-      try {
-        const account = await acquireAccount().catch(() => null);
-        if (!account?.ok) return;
-        await refreshAccountView();
-      } finally {
-        autoRetryBusy = false;
-      }
-    })();
+    runAutoRetryCheck();
   }, AUTO_RETRY_INTERVAL_MS);
 }
 
-async function refreshAccountView(): Promise<void> {
+async function refreshAccountView(knownAccount?: AccountResult): Promise<void> {
   refreshOnIdle = true;
   if (running) return;
 
@@ -770,7 +805,7 @@ async function refreshAccountView(): Promise<void> {
   setBusy(true);
   if (displayedAccount === null) statusLine.textContent = t("statusChecking");
   try {
-    const account = await acquireAccount();
+    const account = knownAccount ?? (await acquireAccount());
     if (!account.ok) {
       // A background check must not overwrite a finished run's status. Only
       // when nothing is verified yet does the setup card take over; starting or
@@ -832,10 +867,17 @@ confirmSection.addEventListener("keydown", (event) => {
   }
 });
 openSiteButton.addEventListener("click", () => {
-  // Open in the background so this page keeps focus while the site signs in,
-  // and keep checking so the user does not have to press Try again.
-  void extensionApi().tabs.create({ url: BANDAI_SITE_URL, active: false });
+  // The user is probably signed in already, so pull right away instead of
+  // waiting for the first poll; the created tab's first load also re-checks
+  // (the site keeps the session in the browser, so the tab only needs to open).
+  void extensionApi()
+    .tabs.create({ url: BANDAI_SITE_URL, active: false })
+    .then((tab) => {
+      if (tab.id !== undefined) watchAutoRetryTab(tab.id);
+    })
+    .catch(() => {});
   startAutoRetry();
+  runAutoRetryCheck();
 });
 retryButton.addEventListener("click", () => void refreshAccountView());
 
