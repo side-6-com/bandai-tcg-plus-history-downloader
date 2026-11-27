@@ -70,6 +70,13 @@ function parseRetryAfter(value: string | null, now: number): number | null {
   return Math.max(0, at - now);
 }
 
+/** The raw token or its JSON string form (quotes removed). */
+function containsToken(text: string, token: string): boolean {
+  if (text.includes(token)) return true;
+  const escaped = JSON.stringify(token).slice(1, -1);
+  return escaped !== token && text.includes(escaped);
+}
+
 /**
  * Small serial Bandai TCG+ client. All network behaviour lives here so the
  * downloader can be driven with an injected fetch in tests and in a browser.
@@ -82,7 +89,7 @@ export class BandaiApiClient {
   constructor(
     private readonly config: ImporterConfig,
     fetchImpl: FetchLike,
-    authToken: string,
+    private readonly authToken: string,
     private readonly sleepImpl: Sleep,
     private readonly now: () => number,
     userAgent?: string,
@@ -237,6 +244,16 @@ export class BandaiApiClient {
         );
         await this.sleep(this.retryDelay(retryAfter));
         continue;
+      }
+
+      // A response that echoes the credential must never reach storage. The
+      // extension's storage checks every write too; checking here stops the run
+      // before a list page or event file can be created.
+      if (containsToken(text, this.authToken)) {
+        throw new BandaiRequestError(
+          `${label} echoed the session token; refusing the response`,
+          { auth: true, scope: label },
+        );
       }
 
       let json: unknown;

@@ -144,6 +144,40 @@ describe("downloadHistory", () => {
     expect(storage.writes[1].path).not.toBe("manifest.json");
   });
 
+  it("refuses a response that echoes the session token", async () => {
+    const inner = fixtureFetch();
+    const fetchImpl: FetchLike = async (request) => {
+      const url = new URL(request.url);
+      if (/^\/api\/user\/my\/event\/\d+$/.test(url.pathname)) {
+        return jsonResponse(
+          JSON.stringify({
+            success: { event: {}, echoed: "fixture-token-value" },
+          }),
+        );
+      }
+      return inner(request);
+    };
+    const storage = new MemoryStorage();
+    const result = await downloadHistory({
+      ...baseOptions,
+      fetch: fetchImpl,
+      storage,
+      config: {
+        requestIntervalMs: 0,
+        fetchDecks: false,
+        gameTitleIDs: [15, 16],
+      },
+    });
+
+    expect(result.complete).toBe(false);
+    expect(result.fatalError?.message).toMatch(/echoed the session token/);
+    expect(
+      [...storage.files.values()].some((contents) =>
+        contents.includes("fixture-token-value"),
+      ),
+    ).toBe(false);
+  });
+
   it("is rerunnable with a fresh generation and no duplicate events", async () => {
     const storage = new MemoryStorage();
     const first = await downloadHistory({
