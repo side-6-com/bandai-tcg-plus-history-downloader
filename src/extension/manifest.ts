@@ -4,6 +4,13 @@ export type ExtensionBrowser = "chrome" | "firefox" | "edge" | "opera" | "safari
 
 export const GECKO_EXTENSION_ID = "bandai-tcg-history-downloader@side-6.com";
 export const GECKO_MIN_VERSION = "142.0";
+export const BACKGROUND_SCRIPT = "extension/background.js";
+
+export interface ExtensionBackground {
+  service_worker?: string;
+  scripts?: string[];
+  type: "module";
+}
 
 export interface GeckoSettings {
   id: string;
@@ -22,9 +29,9 @@ export interface ExtensionManifest {
   incognito: "not_allowed";
   action: {
     default_title: string;
-    default_popup: string;
     default_icon: Record<string, string>;
   };
+  background: ExtensionBackground;
   icons: Record<string, string>;
   browser_specific_settings?: { gecko: GeckoSettings };
 }
@@ -37,8 +44,14 @@ export function buildManifest(
   browser: ExtensionBrowser,
   version: string,
 ): ExtensionManifest {
-  const manifest = structuredClone(baseManifest) as ExtensionManifest;
+  const manifest = structuredClone(baseManifest) as unknown as ExtensionManifest;
   manifest.version = version;
+  // Firefox has no MV3 service workers; it runs background scripts as an event
+  // page. Chrome, Edge, Opera and Safari use the module service worker.
+  manifest.background =
+    browser === "firefox"
+      ? { scripts: [BACKGROUND_SCRIPT], type: "module" }
+      : { service_worker: BACKGROUND_SCRIPT, type: "module" };
   if (browser === "firefox") {
     manifest.browser_specific_settings = {
       gecko: {

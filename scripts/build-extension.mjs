@@ -34,7 +34,6 @@ const browserTargets = {
   safari: "safari17.4",
 };
 const staticFiles = [
-  "popup.html",
   "app.html",
   "style.css",
   "icons/icon-128.png",
@@ -43,7 +42,7 @@ const staticFiles = [
     (locale) => `i18n/locales/${locale}.json`,
   ),
 ];
-const entries = [join(sourceDir, "popup.ts"), join(sourceDir, "app.ts")];
+const entries = [join(sourceDir, "background.ts"), join(sourceDir, "app.ts")];
 
 /** npm packages the browser build vendors under vendor/. */
 const thirdParty = new Set(["openapi-fetch", "fflate"]);

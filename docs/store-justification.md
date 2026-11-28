@@ -45,7 +45,8 @@ paste credentials).
 | `https://www.bandai-tcg-plus.com/*` | Lets `scripting` and `tabs.query` reach the open Bandai tab to read `userToken`. |
 | `https://api.bandai-tcg-plus.com/*` | Verifies the signed-in membership number and fetches the user's events, match histories and decklists. |
 
-They are optional so nothing is granted until the user presses the button.
+They are optional so nothing is granted until the user clicks the toolbar
+button.
 
 ## Data handling
 

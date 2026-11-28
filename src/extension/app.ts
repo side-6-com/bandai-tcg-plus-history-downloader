@@ -109,7 +109,7 @@ let refreshOnIdle = false;
 let hasSavedRun = false;
 let pendingConfirm: "delete" | "start-over" | null = null;
 let confirmTrigger: HTMLElement | null = null;
-/** Set by the popup's ?autostart=1 URL and consumed after the first check. */
+/** Set by the toolbar button's ?autostart=1 URL and consumed after the first check. */
 let pendingAutostart: "new" | "resume" | null = null;
 /** Poll for the sign-in after the setup card opens the site in a background tab. */
 let autoRetryTimer: ReturnType<typeof setInterval> | null = null;
@@ -920,8 +920,12 @@ void (async () => {
       banner.hidden = false;
       banner.textContent = t("savedExpired");
     }
-    if (autostartRequested) {
-      pendingAutostart = saved ? "resume" : "new";
+    if (autostartRequested && saved) {
+      // The toolbar button opens this page with ?autostart=1. Only a saved run
+      // (finished or partial) is continued automatically, so opening the page
+      // can never clear the saved data and start a full download by itself; a
+      // first run waits for the explicit button.
+      pendingAutostart = "resume";
     }
   } catch (error) {
     showError(error);

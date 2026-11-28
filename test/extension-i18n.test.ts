@@ -35,7 +35,7 @@ describe("locale catalogs", () => {
   }
 
   it("every data-i18n key used in the pages exists", () => {
-    for (const page of ["app.html", "popup.html"]) {
+    for (const page of ["app.html"]) {
       const html = readFileSync(join(root, page), "utf8");
       for (const match of html.matchAll(/data-i18n(?:-label)?="(\w+)"/g)) {
         expect(EN, `${page}: ${match[1]}`).toHaveProperty(match[1]);
@@ -44,7 +44,7 @@ describe("locale catalogs", () => {
   });
 
   it("every key used via t() in the code exists", () => {
-    for (const file of ["app.ts", "popup.ts", "progress.ts"]) {
+    for (const file of ["app.ts", "background.ts", "progress.ts"]) {
       const code = readFileSync(join(root, file), "utf8");
       for (const match of code.matchAll(/\bt\("(\w+)"/g)) {
         expect(EN, `${file}: ${match[1]}`).toHaveProperty(match[1]);

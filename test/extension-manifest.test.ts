@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { BANDAI_HOST_PERMISSIONS } from "../src/extension/hosts";
 import {
+  BACKGROUND_SCRIPT,
   buildManifest,
   GECKO_EXTENSION_ID,
 } from "../src/extension/manifest";
@@ -22,7 +23,11 @@ describe("buildManifest", () => {
       expect(manifest.permissions).toEqual(["scripting"]);
       expect(manifest.optional_host_permissions).toEqual(EXPECTED_HOSTS);
       expect(manifest.incognito).toBe("not_allowed");
-      expect(manifest.action.default_popup).toBe("popup.html");
+      expect(manifest.action).not.toHaveProperty("default_popup");
+      expect(manifest.background).toEqual({
+        service_worker: BACKGROUND_SCRIPT,
+        type: "module",
+      });
       expect(manifest).not.toHaveProperty("web_accessible_resources");
       expect(manifest).not.toHaveProperty("content_security_policy");
       expect(manifest).not.toHaveProperty("browser_specific_settings");
@@ -33,6 +38,10 @@ describe("buildManifest", () => {
     const manifest = buildManifest("firefox", "1.2.3");
 
     expect(manifest.optional_host_permissions).toEqual(EXPECTED_HOSTS);
+    expect(manifest.background).toEqual({
+      scripts: [BACKGROUND_SCRIPT],
+      type: "module",
+    });
     expect(manifest.browser_specific_settings).toEqual({
       gecko: {
         id: GECKO_EXTENSION_ID,

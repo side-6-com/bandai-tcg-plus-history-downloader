@@ -13,7 +13,6 @@
   "incognito": "not_allowed",
   "action": {
     "default_title": "__MSG_actionTitle__",
-    "default_popup": "popup.html",
     "default_icon": {
       "128": "icons/icon-128.png"
     }

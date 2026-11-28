@@ -99,24 +99,26 @@ may build on the same history. A one-off export does not need the token. The
 token is still never stored in the extension's IndexedDB, never written to
 `manifest.json`, and every downloaded response is still checked for it.
 
-Click the toolbar button and choose **Download my history**. The popup requests
-access to exactly two origins:
+Click the toolbar button. The extension requests access to exactly two origins:
 
 - `https://www.bandai-tcg-plus.com/*` — to read the signed-in app's
   `localStorage.userToken` from a Bandai tab.
 - `https://api.bandai-tcg-plus.com/*` — to download the history.
 
 The request is raised from the click itself (Firefox drops the user gesture
-after an await), and only after it is granted does the popup open `app.html` in
-a new tab. The page starts the download automatically (or resumes the saved copy
-for the current account); if no signed-in Bandai tab is open, it shows setup
-steps with **Open Bandai TCG+**, which opens the site in a background tab,
-checks for the session right away and again when the tab loads, and keeps
-polling for the sign-in, plus **Try again** as a manual fallback. The page keeps
-running if the popup closes. The extension declares only the `scripting` permission, has
-no background script, and declares `incognito: "not_allowed"`. Safari controls
-private browsing access in its extension settings. Leave **Allow in Private
-Browsing** off.
+after an await), and only after it is granted does the toolbar button open
+`app.html` in a new tab. If the request is denied, no page opens; the next click
+asks again. The page continues a saved run automatically — a partial or finished
+copy for the current account — so a repeat click checks for new events without
+another confirmation. A first download waits on the page's **Download my
+history** button, so opening the page can never start a full download by itself.
+If no signed-in Bandai tab is open, it shows setup steps with
+**Open Bandai TCG+**, which opens the site in a background tab, checks for the
+session right away and again when the tab loads, and keeps polling for the
+sign-in, plus **Try again** as a manual fallback. The extension declares only the
+`scripting` permission, uses one small background script for the toolbar click,
+and declares `incognito: "not_allowed"`. Safari controls private browsing access
+in its extension settings. Leave **Allow in Private Browsing** off.
 
 While a download runs, **Stop download** halts it immediately and keeps the
 partial run, so it can be resumed later without re-fetching completed events.
@@ -157,7 +159,7 @@ contact details or example data.
 
 ## Languages
 
-The popup, the download page and the extension's name use the browser's language:
+The download page and the extension's name use the browser's language:
 English, 繁體中文 (`zh-TW`), 简体中文 (`zh-CN`), 日本語 (`ja`), Bahasa Melayu (`ms`)
 and Español (`es`). Any other language falls back to English. The translations are
 first drafts and need review by native speakers before a store release.
