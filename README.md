@@ -108,10 +108,10 @@ Click the toolbar button. The extension requests access to exactly two origins:
 The request is raised from the click itself (Firefox drops the user gesture
 after an await), and only after it is granted does the toolbar button open
 `app.html` in a new tab. If the request is denied, no page opens; the next click
-asks again. The page continues a saved run automatically — a partial or finished
-copy for the current account — so a repeat click checks for new events without
-another confirmation. A first download waits on the page's **Download my
-history** button, so opening the page can never start a full download by itself.
+asks again. Opening the page never starts a download. A partial or finished saved
+copy is continued only when the user chooses **Resume download** or **Check for
+new events**; a first download waits for **Download my history**. So opening the
+page can never fetch anything by itself.
 If no signed-in Bandai tab is open, it shows setup steps with
 **Open Bandai TCG+**, which opens the site in a background tab, checks for the
 session right away and again when the tab loads, and keeps polling for the

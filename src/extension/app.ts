@@ -111,22 +111,10 @@ let refreshOnIdle = false;
 let hasSavedRun = false;
 let pendingConfirm: "delete" | "start-over" | null = null;
 let confirmTrigger: HTMLElement | null = null;
-/** Set by the toolbar button's ?autostart=1 URL and consumed after the first check. */
-let pendingAutostart: "new" | "resume" | null = null;
 /** Poll for the sign-in after the setup card opens the site in a background tab. */
 let autoRetryTimer: ReturnType<typeof setInterval> | null = null;
 /** Guards the poll so a slow check never overlaps the next tick. */
 let autoRetryBusy = false;
-
-const autostartRequested =
-  new URLSearchParams(location.search).get("autostart") === "1";
-if (autostartRequested) {
-  try {
-    history.replaceState(null, "", location.pathname);
-  } catch {
-    // A page without a usable History API can still download.
-  }
-}
 
 function revokeBlobURL(): void {
   if (!blobURL) return;
@@ -935,28 +923,12 @@ void (async () => {
       banner.hidden = false;
       banner.textContent = t("savedExpired");
     }
-    if (autostartRequested && saved) {
-      // The toolbar button opens this page with ?autostart=1. Only a saved run
-      // (finished or partial) is continued automatically, so opening the page
-      // can never clear the saved data and start a full download by itself; a
-      // first run waits for the explicit button.
-      pendingAutostart = "resume";
-    }
   } catch (error) {
     showError(error);
   } finally {
-    const action = pendingAutostart;
-    pendingAutostart = null;
-    // A focus event during the initial check must not race the autostart run:
-    // start that run first, then let any queued refresh wait until it is idle.
-    const queuedRefresh = refreshOnIdle;
-    refreshOnIdle = false;
+    // Never start a run here: opening the page only reports what is available.
+    // A focus event during the initial check is replayed once the page is idle.
     setBusy(false);
-    if (action) {
-      void act(action);
-    } else if (queuedRefresh) {
-      void refreshAccountView();
-    }
   }
 })();
 

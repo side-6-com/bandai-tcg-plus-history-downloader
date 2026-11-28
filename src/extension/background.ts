@@ -7,9 +7,9 @@ import { BANDAI_HOST_PERMISSIONS } from "./hosts";
  * download page. The request is issued synchronously from the click because
  * Firefox drops the user gesture as soon as the handler awaits.
  *
- * A denied request opens nothing; the next click asks again. When the origins
- * are already granted, the page continues a saved run by itself, but a first
- * download still waits for the explicit button on the page.
+ * A denied request opens nothing; the next click asks again. Opening the page
+ * never starts a download: every run, including resuming a saved one, waits
+ * for a button on the page.
  */
 extensionApi().action.onClicked.addListener(() => {
   const api = extensionApi();
@@ -37,6 +37,6 @@ extensionApi().action.onClicked.addListener(() => {
 
 function openDownloadPage(): Promise<chrome.tabs.Tab> {
   return extensionApi().tabs.create({
-    url: extensionApi().runtime.getURL("app.html?autostart=1"),
+    url: extensionApi().runtime.getURL("app.html"),
   });
 }
