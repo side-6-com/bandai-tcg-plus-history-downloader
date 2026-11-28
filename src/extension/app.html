@@ -11,7 +11,7 @@
       <h1 data-i18n="appTitle">Bandai TCG+ history</h1>
       <p class="intro" data-i18n="appIntro">
         Save a copy of your Bandai TCG+ history — your events, match results and
-        registered decklists — as a zip file on this computer. Nothing is
+        registered decklists — as an archive on this computer. Nothing is
         uploaded anywhere.
       </p>
 
@@ -64,11 +64,13 @@
           <div class="saved-actions">
             <button id="resume" type="button" data-i18n="resumeButton">Resume download</button>
             <button id="saved-zip" type="button" class="secondary" data-i18n="savedZipButton">
-              Download saved zip
+              Download saved archive
             </button>
           </div>
           <p id="saved-zip-hint" class="muted" data-i18n="savedZipHint">
-            Uses the saved copy; it does not fetch new events.
+            Check for new events continues from the saved copy and fetches new
+            events without downloading the existing ones again. Download saved
+            archive bundles the copy without contacting Bandai.
           </p>
           <div class="saved-secondary">
             <button id="start-over" type="button" class="quiet" data-i18n="startOverButton">
@@ -103,20 +105,23 @@
       </details>
 
       <details class="token-export">
-        <summary data-i18n="tokenAdvanced">Advanced: include my session token in the zip (off by default)</summary>
+        <summary data-i18n="tokenAdvanced">Advanced: include my session token in the archive (off by default)</summary>
         <div class="token-export-body">
           <label>
             <input id="include-token" type="checkbox" autocomplete="off" />
-            <span data-i18n="includeTokenLabel">Include my Bandai TCG+ session token in the zip</span>
+            <span data-i18n="includeTokenLabel">Include my Bandai TCG+ session token in the archive</span>
           </label>
           <p class="warning" role="note" data-i18n="includeTokenWarning"></p>
           <p class="muted" data-i18n="includeTokenBenefit"></p>
+          <p class="muted" data-i18n="includeTokenNoChanges"></p>
+          <p class="muted" data-i18n="includeTokenReadOnly"></p>
+          <p class="muted" data-i18n="includeTokenOptional"></p>
           <p class="muted" data-i18n="tokenNote"></p>
         </div>
       </details>
 
       <details class="privacy">
-        <summary data-i18n="privacyTitle">Exactly what the zip contains</summary>
+        <summary data-i18n="privacyTitle">Exactly what the archive contains</summary>
         <p data-i18n="privacyIntro"></p>
         <ul>
           <li data-i18n="privacyAccount"></li>

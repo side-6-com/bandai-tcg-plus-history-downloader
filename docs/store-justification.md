@@ -55,8 +55,9 @@ button.
 - Sent to: Bandai's own API only (the requests are the same ones the Bandai
   app makes). Nothing is sent to the developer or any third party.
 - Kept: the extension stores each saved run in IndexedDB under the membership
-  number returned by Bandai's profile endpoint. The extension uses only the
-  membership number from the profile response. "Delete saved copy" clears the
+  number returned by Bandai's profile endpoint. It uses the membership number
+  as the saved-run key and the profile's display name only for the signed-in
+  line. "Delete saved copy" clears the
   displayed account's run without needing a live Bandai session; starting or
   resuming a download re-verifies the account. Uninstalling clears all saved
   data, and retention cleanup removes runs 30 days after their last write.

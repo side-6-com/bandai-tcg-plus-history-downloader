@@ -54,8 +54,23 @@ export function selectAccountTab(
 }
 
 export type AccountLookup =
-  | { membershipNumber: string }
+  | { membershipNumber: string; playerName: string | null }
   | { reason: "expired" | "unavailable" };
+
+/**
+ * The display name Bandai returns with the profile. Kept short and free of
+ * control characters because it is shown next to the membership number.
+ */
+export function normalizePlayerName(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const name = raw.trim();
+  if (name.length === 0 || name.length > 100) return null;
+  for (const character of name) {
+    const code = character.codePointAt(0) ?? 0;
+    if (code < 0x20 || code === 0x7f) return null;
+  }
+  return name;
+}
 
 export async function lookupAccount(
   token: string,
@@ -75,7 +90,10 @@ export async function lookupAccount(
       const profile = await response.json();
       const membershipNumber: unknown = profile?.success?.membership_number;
       if (typeof membershipNumber === "string" && /^\d{1,32}$/.test(membershipNumber)) {
-        return { membershipNumber };
+        return {
+          membershipNumber,
+          playerName: normalizePlayerName(profile?.success?.player_name),
+        };
       }
     }
   } catch {

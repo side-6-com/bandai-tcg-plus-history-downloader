@@ -138,8 +138,9 @@ though this extension exposes no web-accessible resources to pages.
 
 Saved downloads are kept in the extension's IndexedDB under the TCG+
 membership number returned by the signed-in Bandai profile. The extension
-uses only the membership number from the profile response. The download page
-shows the signed-in membership number, loads the account from the most recently
+uses only the membership number (as the key) and display name from the profile
+response. The download page shows the signed-in player's name and membership
+number, loads the account from the most recently
 used Bandai tab and rechecks it on focus. Starting or resuming a download
 re-verifies the current account. Exporting or deleting the saved copy uses the
 account already shown, so both work after the Bandai tab is closed; a tab is

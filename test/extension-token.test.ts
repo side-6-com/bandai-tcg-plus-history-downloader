@@ -76,7 +76,22 @@ describe("lookupAccount", () => {
       });
       return Response.json({ success: { membership_number: "0000000001", player_name: "Fixture" } });
     }, base);
-    expect(result).toEqual({ membershipNumber: "0000000001" });
+    expect(result).toEqual({ membershipNumber: "0000000001", playerName: "Fixture" });
+  });
+
+  it("keeps the membership number when the display name is absent or unusable", async () => {
+    for (const playerName of [undefined, null, 42, "", "   ", "bad\u0000name"]) {
+      expect(
+        await lookupAccount(
+          "tok",
+          async () =>
+            Response.json({
+              success: { membership_number: "0000000001", player_name: playerName },
+            }),
+          base,
+        ),
+      ).toEqual({ membershipNumber: "0000000001", playerName: null });
+    }
   });
 
   it("rejects absent or malformed IDs and handles HTTP and network failures", async () => {

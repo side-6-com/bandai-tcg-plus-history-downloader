@@ -85,7 +85,7 @@ void renderBuildInfo(versionLine);
 type AccountFailureReason = "no-tab" | "not-signed-in" | "expired" | "unavailable";
 
 type AccountResult =
-  | { ok: true; token: string; membershipNumber: string }
+  | { ok: true; token: string; membershipNumber: string; playerName: string | null }
   | { ok: false; reason: AccountFailureReason };
 
 const ACCOUNT_FAILURE_KEYS = {
@@ -105,6 +105,8 @@ let runStartedAt = 0;
 let baseIndex: number | null = null;
 let database: Awaited<ReturnType<typeof createIndexedDBStore>> | null = null;
 let displayedAccount: string | null = null;
+/** Display name from the same profile lookup; the number remains the key. */
+let displayedPlayerName: string | null = null;
 let refreshOnIdle = false;
 let hasSavedRun = false;
 let pendingConfirm: "delete" | "start-over" | null = null;
@@ -143,9 +145,13 @@ function setProgress(value: number, max: number): void {
 
 function renderAccount(): void {
   accountLine.hidden = displayedAccount === null;
-  accountLine.textContent = displayedAccount
-    ? t("signedInAs", { membership: displayedAccount })
-    : "";
+  const member =
+    displayedAccount === null
+      ? ""
+      : displayedPlayerName === null
+        ? displayedAccount
+        : `${displayedPlayerName} (${displayedAccount})`;
+  accountLine.textContent = displayedAccount ? t("signedInAs", { member }) : "";
 }
 
 function hideSetup(): void {
@@ -259,7 +265,12 @@ async function acquireAccount(): Promise<AccountResult> {
 
   const account = await lookupAccount(token, fetch, DEFAULT_BASE_URL);
   if ("membershipNumber" in account) {
-    return { ok: true, token, membershipNumber: account.membershipNumber };
+    return {
+      ok: true,
+      token,
+      membershipNumber: account.membershipNumber,
+      playerName: account.playerName,
+    };
   }
   return {
     ok: false,
@@ -651,6 +662,7 @@ async function act(action: "new" | "resume"): Promise<void> {
   resetForNewRun();
   renderSaved(null);
   displayedAccount = null;
+  displayedPlayerName = null;
   renderAccount();
   hideSetup();
 
@@ -660,10 +672,11 @@ async function act(action: "new" | "resume"): Promise<void> {
       showAccountProblem(account.reason);
       return;
     }
-    const { token, membershipNumber } = account;
+    const { token, membershipNumber, playerName } = account;
     const store = database?.forAccount(membershipNumber);
     const saved = store ? summarizeSavedRun(await store.loadAll()) : null;
     displayedAccount = membershipNumber;
+    displayedPlayerName = playerName;
     renderAccount();
     hideSetup();
 
@@ -814,7 +827,7 @@ async function refreshAccountView(knownAccount?: AccountResult): Promise<void> {
       return;
     }
     stopAutoRetry();
-    const { membershipNumber } = account;
+    const { membershipNumber, playerName } = account;
     if (displayedAccount === membershipNumber) {
       hideSetup();
       return;
@@ -828,6 +841,7 @@ async function refreshAccountView(knownAccount?: AccountResult): Promise<void> {
     resetForNewRun();
     showStorageWarning();
     displayedAccount = membershipNumber;
+    displayedPlayerName = playerName;
     renderAccount();
     hideSetup();
     renderSaved(saved);
@@ -906,8 +920,9 @@ void (async () => {
       showAccountProblem(account.reason);
       return;
     }
-    const { membershipNumber } = account;
+    const { membershipNumber, playerName } = account;
     displayedAccount = membershipNumber;
+    displayedPlayerName = playerName;
     renderAccount();
     hideSetup();
     const files = database
