@@ -109,7 +109,7 @@ The request is raised from the click itself (Firefox drops the user gesture
 after an await), and only after it is granted does the toolbar button open
 `app.html` in a new tab. If the request is denied, no page opens; the next click
 asks again. Opening the page never starts a download. A partial or finished saved
-copy is continued only when the user chooses **Resume download** or **Check for
+copy is continued only when the user chooses **Resume** or **Check for
 new events**; a first download waits for **Get my history from Bandai**. So opening the
 page can never fetch anything by itself.
 If no signed-in Bandai tab is open, it shows setup steps with
@@ -120,7 +120,7 @@ sign-in, plus **Try again** as a manual fallback. The extension declares only th
 and declares `incognito: "not_allowed"`. Safari controls private browsing access
 in its extension settings. Leave **Allow in Private Browsing** off.
 
-While a download runs, **Stop download** halts it immediately and keeps the
+While a download runs, **Stop** halts it immediately and keeps the
 partial run, so it can be resumed later without re-fetching completed events.
 
 The token is read with `scripting.executeScript` in the tab's isolated world
@@ -181,8 +181,8 @@ first drafts and need review by native speakers before a store release.
 - While it runs, the download keeps a copy of every response in the extension's own
   IndexedDB (no extra permission; web pages cannot see it). If the download stops
   (closed page, expired session, network), reopen the download page and choose
-  **Resume download** (or **Check for new events** after a finished one): events already saved are not requested again. The copy stays
-  until you choose **Delete saved copy** or **Start a fresh download**. It is personal data at
+  **Resume** (or **Check for new events** after a finished one): events already saved are not requested again. The copy stays
+  until you choose **Delete saved copy** or **Start over**. It is personal data at
   rest in your browser profile. The session token is never stored (the pages say so), and a response
   that echoes it is refused instead of saved.
 - After a download the page shows a brief summary (events attended, match and game record, win rate, first-place and top-quarter finishes). It re-implements a small subset of the side-6 `bandai-history` report in `src/extension/summary.ts` and is checked against that report's output in `test/extension-summary.test.ts`; if the report's counting rules change, regenerate `test/fixtures/go-report-overall.json`.
