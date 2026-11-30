@@ -70,7 +70,7 @@
   "confirmDelete": "Delete the saved copy from this browser? You can download it again later, but it will be fetched from Bandai again. Archives you already downloaded are not affected.",
   "cancelButton": "Cancel",
   "privacySaved": "A copy stays in this browser so a stopped download can resume. It is removed by “Delete saved copy” or after 30 days without a download, and is tied to your verified membership number.",
-  "tokenAdvanced": "Advanced: include my session token when I save the archive (off by default)",
+  "tokenAdvanced": "Advanced: Enable automatic daily updates by including my session token when I save the archive (off by default)",
   "tokenNote": "Your Bandai session token is never saved. It is only included in the archive when you turn on the token option. Otherwise it is read from your Bandai tab when a download starts and kept in memory only while it runs.",
   "includeTokenLabel": "When I save the archive, also include my Bandai TCG+ session token",
   "includeTokenWarning": "WARNING: your session token is the same as your Bandai TCG+ login and password. Anyone who has it can act as you, including signing up for events, cancelling your entries, and reading or changing your account. Only tick this if you will hand the archive to someone you trust completely.",

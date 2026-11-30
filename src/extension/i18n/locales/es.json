@@ -70,7 +70,7 @@
   "confirmDelete": "¿Eliminar la copia guardada de este navegador? Podrás volver a descargarla más tarde, pero se obtendrá de nuevo desde Bandai. Los archivos que ya hayas descargado no se ven afectados.",
   "cancelButton": "Cancelar",
   "privacySaved": "Se guarda una copia en este navegador para reanudar una descarga detenida. Se elimina con «Eliminar copia guardada» o tras 30 días sin descargas, y está vinculada a tu número de socio verificado.",
-  "tokenAdvanced": "Avanzado: incluir mi token de sesión al guardar el archivo (desactivado por defecto)",
+  "tokenAdvanced": "Avanzado: activar actualizaciones diarias automáticas incluyendo mi token de sesión al guardar el archivo (desactivado por defecto)",
   "tokenNote": "Tu token de sesión de Bandai nunca se guarda. Solo se incluye en el archivo si activas la opción del token. De lo contrario, se lee de tu pestaña de Bandai al iniciar una descarga y solo se mantiene en memoria mientras esta se ejecuta.",
   "includeTokenLabel": "Al guardar el archivo, incluir también mi token de sesión de Bandai TCG+",
   "includeTokenWarning": "ADVERTENCIA: el token de sesión equivale a tu usuario y contraseña de Bandai TCG+. Cualquiera que lo tenga puede actuar como tú: inscribirte en eventos, cancelar tus inscripciones y leer o modificar tu cuenta. Marca esta opción solo si vas a entregar el archivo a alguien de total confianza.",
