@@ -11,6 +11,8 @@
   --danger-bg: #fff0ee;
   --warn-bg: #fff4d6;
   --warn-fg: #6b4b00;
+  --ok-bg: #e3f5e6;
+  --ok-fg: #1d5a2a;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -26,6 +28,8 @@
     --danger-bg: #3a1e1b;
     --warn-bg: #3a2f12;
     --warn-fg: #ffe1a0;
+    --ok-bg: #16331d;
+    --ok-fg: #b6ecc2;
   }
 }
 
@@ -301,14 +305,6 @@ progress {
   gap: 8px;
 }
 
-.saved-secondary {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  margin-top: 12px;
-  padding-top: 10px;
-  border-top: 1px solid var(--border);
-}
 
 #saved-zip-hint {
   margin: 8px 0 0;
@@ -354,6 +350,15 @@ details.token-export > summary {
   align-items: flex-start;
   gap: 8px;
   font-weight: 600;
+}
+
+.token-export .benefit {
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  color: var(--ok-fg);
+  font-size: 12px;
+  background: var(--ok-bg);
+  border-radius: 7px;
 }
 
 .token-export .warning {

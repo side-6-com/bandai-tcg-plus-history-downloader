@@ -65,8 +65,8 @@
             <span data-i18n="includeTokenLabel">When I save the archive, also include my Bandai TCG+ session token</span>
           </label>
           <p id="token-status" class="token-status" role="status" hidden></p>
+          <p class="benefit" role="note" data-i18n="includeTokenBenefit"></p>
           <p class="warning" role="note" data-i18n="includeTokenWarning"></p>
-          <p class="muted" data-i18n="includeTokenBenefit"></p>
           <p class="muted" data-i18n="includeTokenNoChanges"></p>
           <p class="muted" data-i18n="includeTokenOptional"></p>
           <p class="muted" data-i18n="tokenNote"></p>
@@ -82,20 +82,15 @@
             <button id="saved-zip" type="button" class="secondary" data-i18n="savedZipButton">
               Save archive to disk
             </button>
+            <button id="delete-saved" type="button" class="danger" data-i18n="deleteSavedButton">
+              Delete saved copy
+            </button>
           </div>
           <p id="saved-zip-hint" class="muted" data-i18n="savedZipHint">
             Check for new events continues from the saved copy and gets only
             new events from Bandai. Save archive to disk bundles the saved copy
             without contacting Bandai.
           </p>
-          <div class="saved-secondary">
-            <button id="start-over" type="button" class="secondary" data-i18n="startOverButton">
-              Start over
-            </button>
-            <button id="delete-saved" type="button" class="danger" data-i18n="deleteSavedButton">
-              Delete saved copy
-            </button>
-          </div>
         </div>
         <div id="confirm" class="confirm" role="alertdialog" aria-labelledby="confirm-text" hidden>
           <p id="confirm-text"></p>

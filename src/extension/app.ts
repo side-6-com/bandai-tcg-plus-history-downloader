@@ -72,7 +72,6 @@ const savedChoices = element<HTMLDivElement>("saved-choices");
 const resumeButton = element<HTMLButtonElement>("resume");
 const savedZipButton = element<HTMLButtonElement>("saved-zip");
 const savedZipHint = element<HTMLParagraphElement>("saved-zip-hint");
-const startOverButton = element<HTMLButtonElement>("start-over");
 const deleteSavedButton = element<HTMLButtonElement>("delete-saved");
 const confirmSection = element<HTMLElement>("confirm");
 const confirmText = element<HTMLParagraphElement>("confirm-text");
@@ -110,7 +109,7 @@ let displayedAccount: string | null = null;
 let displayedPlayerName: string | null = null;
 let refreshOnIdle = false;
 let hasSavedRun = false;
-let pendingConfirm: "delete" | "start-over" | null = null;
+let pendingConfirm: "delete" | null = null;
 let confirmTrigger: HTMLElement | null = null;
 /** Poll for the sign-in after the setup card opens the site in a background tab. */
 let autoRetryTimer: ReturnType<typeof setInterval> | null = null;
@@ -173,15 +172,13 @@ function hideConfirm(restoreFocus = true): void {
   if (restoreFocus && trigger?.isConnected) trigger.focus();
 }
 
-function showConfirm(kind: "delete" | "start-over"): void {
+function showConfirm(kind: "delete"): void {
   if (!hasSavedRun || running) return;
   pendingConfirm = kind;
   confirmTrigger =
     document.activeElement instanceof HTMLElement ? document.activeElement : null;
-  confirmText.textContent = t(kind === "delete" ? "confirmDelete" : "confirmStartOver");
-  confirmYes.textContent = t(
-    kind === "delete" ? "deleteSavedButton" : "startOverButton",
-  );
+  confirmText.textContent = t("confirmDelete");
+  confirmYes.textContent = t("deleteSavedButton");
   savedChoices.hidden = true;
   confirmSection.hidden = false;
   confirmCancel.focus();
@@ -506,7 +503,6 @@ function setBusy(busy: boolean): void {
   includeToken.disabled = busy;
   resumeButton.disabled = busy;
   savedZipButton.disabled = busy;
-  startOverButton.disabled = busy;
   deleteSavedButton.disabled = busy;
   confirmYes.disabled = busy;
   retryButton.disabled = busy;
@@ -861,14 +857,12 @@ stopButton.addEventListener("click", () => {
 });
 resumeButton.addEventListener("click", () => void act("resume"));
 savedZipButton.addEventListener("click", () => void exportSaved());
-startOverButton.addEventListener("click", () => showConfirm("start-over"));
 deleteSavedButton.addEventListener("click", () => showConfirm("delete"));
 confirmCancel.addEventListener("click", () => hideConfirm());
 confirmYes.addEventListener("click", () => {
   const kind = pendingConfirm;
   hideConfirm(false);
   if (kind === "delete") void deleteSaved();
-  else if (kind === "start-over") void act("new");
 });
 confirmSection.addEventListener("keydown", (event) => {
   if (event.key === "Escape") {
