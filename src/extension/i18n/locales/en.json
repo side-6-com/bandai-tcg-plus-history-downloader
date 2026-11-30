@@ -1,7 +1,7 @@
 {
   "appTitle": "Bandai TCG+ history",
   "appIntro": "Save a copy of your Bandai TCG+ history — your events, match results and registered decklists — as an archive on this computer. Nothing is uploaded anywhere.",
-  "startButton": "Download my history",
+  "startButton": "Get my history from Bandai",
   "stopButton": "Stop download",
   "statusStopping": "Stopping…",
   "statusStopped": "Download stopped. The saved copy lets you resume below.",
@@ -70,11 +70,11 @@
   "confirmDelete": "Delete the saved copy from this browser? You can download it again later, but it will be fetched from Bandai again. Archives you already downloaded are not affected.",
   "cancelButton": "Cancel",
   "privacySaved": "A copy stays in this browser so a stopped download can resume. It is removed by “Delete saved copy” or after 30 days without a download, and is tied to your verified membership number.",
-  "tokenAdvanced": "Advanced: include my session token in the archive (off by default)",
+  "tokenAdvanced": "Advanced: include my session token when I save the archive (off by default)",
   "tokenNote": "Your Bandai session token is never saved. It is only included in the archive when you turn on the token option. Otherwise it is read from your Bandai tab when a download starts and kept in memory only while it runs.",
-  "includeTokenLabel": "Include my Bandai TCG+ session token in the archive",
+  "includeTokenLabel": "When I save the archive, also include my Bandai TCG+ session token",
   "includeTokenWarning": "WARNING: your session token is the same as your Bandai TCG+ login and password. Anyone who has it can act as you, including signing up for events, cancelling your entries, and reading or changing your account. Only tick this if you will hand the archive to someone you trust completely.",
-  "includeTokenBenefit": "Sharing this token allows side-6 to automatically fetch the results of your attended events and update the results daily.",
+  "includeTokenBenefit": "Why: if you send the archive to side-6, the token lets side-6 fetch the results of events you attend and update them daily. This extension never sends the archive anywhere; it only reaches side-6 if you send it yourself.",
   "failuresTitle": "Failed requests",
   "stepList": "event list",
   "summaryTitle": "Your history at a glance",
@@ -89,7 +89,9 @@
   "summaryExcluded": "Not counted: {count} rounds (byes, team events, unclear results)",
   "summaryNote": "A quick summary computed from the downloaded match data. The archive contains the full history.",
   "summaryBestNoField": "Best finish: {rank}",
-  "includeTokenNoChanges": "We will never use the token to make changes on your behalf. It is only used for reading your event attendance.",
-  "includeTokenReadOnly": "(We would ask for more restrictive read-only permission, but it is not currently supported by Bandai)",
-  "includeTokenOptional": "Sharing the token is strictly optional. Not sharing means we only get a current snapshot of your event attendance thus far and will not receive updates until you share another archive."
+  "includeTokenNoChanges": "side-6 will never use the token to make changes on your behalf, only to read your event attendance. Bandai does not offer a more limited read-only token.",
+  "includeTokenOptional": "Sharing the token is strictly optional. Not sharing the token but only the events data means we only get a current snapshot of your event attendance thus far and will not receive updates until you share another archive.",
+  "savedZipHintResume": "Resume download continues from the saved copy and fetches only the events that are not finished. Saving the copy to disk bundles it without contacting Bandai.",
+  "tokenIncluded": "Archive updated: it now includes your session token. Click “Save archive to disk” to save it.",
+  "tokenRemoved": "Archive updated: it no longer includes your session token. Click “Save archive to disk” to save it."
 }

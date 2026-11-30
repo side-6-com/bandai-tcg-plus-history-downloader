@@ -1,7 +1,7 @@
 {
   "appTitle": "Bandai TCG+ 历史记录",
   "appIntro": "将你在 Bandai TCG+ 的活动、对战结果和已登记的卡组，保存为这台电脑上的归档文件。不会上传任何数据。",
-  "startButton": "下载我的记录",
+  "startButton": "从 Bandai 获取我的记录",
   "stopButton": "停止下载",
   "statusStopping": "正在停止…",
   "statusStopped": "下载已停止。你可以从下方的已保存副本继续。",
@@ -70,11 +70,11 @@
   "confirmDelete": "要从此浏览器删除已保存副本吗？你之后可以再次下载，但需要重新从 Bandai 获取。你已下载的归档文件不受影响。",
   "cancelButton": "取消",
   "privacySaved": "浏览器会保留一份副本，以便中断的下载可以继续。使用“删除已保存副本”或 30 天没有下载后，副本会被删除，并与你已验证的会员编号绑定。",
-  "tokenAdvanced": "高级：在归档文件中包含我的会话令牌（默认关闭）",
+  "tokenAdvanced": "高级：保存归档时包含我的会话令牌（默认关闭）",
   "tokenNote": "你的 Bandai 会话令牌绝不会被保存。只有开启令牌选项时，它才会包含在归档文件中。否则，它只会在下载开始时从你的 Bandai 标签页读取，并仅在运行期间保留在内存中。",
-  "includeTokenLabel": "在归档文件中包含我的 Bandai TCG+ 会话令牌",
+  "includeTokenLabel": "保存归档时，同时包含我的 Bandai TCG+ 会话令牌",
   "includeTokenWarning": "警告：会话令牌等同于你的 Bandai TCG+ 登录账号和密码。任何拿到它的人都能以你的身份操作，包括报名活动、取消你的报名，以及查看或更改你的账户信息。只有在你愿意把归档文件交给完全信任的人时才勾选此项。",
-  "includeTokenBenefit": "分享此令牌可让 side-6 自动获取你参加过的活动的结果，并每天更新结果。",
+  "includeTokenBenefit": "用途：如果你把归档发送给 side-6，side-6 可以用该令牌获取你参加的活动结果并每天更新。本扩展从不把归档发送到任何地方；只有你自己发送时，它才会到达 side-6。",
   "failuresTitle": "失败的请求",
   "stepList": "活动列表",
   "summaryTitle": "你的记录总览",
@@ -89,7 +89,9 @@
   "summaryExcluded": "未计入：{count} 轮（轮空、团体赛、结果不明）",
   "summaryNote": "这是根据下载的对战数据计算的简要总览。完整历史记录在归档文件中。",
   "summaryBestNoField": "最佳名次：第 {rank} 名",
-  "includeTokenNoChanges": "我们绝不会使用该令牌代你进行任何更改。它仅用于读取你的活动参加记录。",
-  "includeTokenReadOnly": "（我们本希望申请更严格的只读权限，但 Bandai 目前不支持）",
-  "includeTokenOptional": "分享令牌完全自愿。如果不分享，我们只能获得你截至目前参加活动的快照，在你分享新的归档文件之前不会收到更新。"
+  "includeTokenNoChanges": "side-6 绝不会使用该令牌代你进行任何更改，只用于读取你的活动参加记录。Bandai 没有提供权限更受限的只读令牌。",
+  "includeTokenOptional": "分享令牌完全自愿。如果不分享令牌而只分享活动数据，我们只能获得你截至目前参加活动的快照，在你分享新的归档文件之前不会收到更新。",
+  "savedZipHintResume": "继续下载会从已保存副本继续，只获取尚未完成的活动。将副本保存到磁盘只是打包该副本，不会连接 Bandai。",
+  "tokenIncluded": "归档已更新：现在包含你的会话令牌。点击“将归档保存到磁盘”进行保存。",
+  "tokenRemoved": "归档已更新：不再包含你的会话令牌。点击“将归档保存到磁盘”进行保存。"
 }

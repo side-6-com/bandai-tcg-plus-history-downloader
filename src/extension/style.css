@@ -365,6 +365,12 @@ details.token-export > summary {
   border-radius: 7px;
 }
 
+.token-export .token-status {
+  margin: 8px 0 0;
+  font-size: 12px;
+  font-weight: 600;
+}
+
 .token-export .muted {
   margin: 8px 0 0;
   font-size: 12px;

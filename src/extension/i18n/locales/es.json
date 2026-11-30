@@ -1,7 +1,7 @@
 {
   "appTitle": "Historial de Bandai TCG+",
   "appIntro": "Guarda una copia de tu historial de Bandai TCG+ —tus eventos, resultados de partidas y listas de mazo registradas— como un archivo en este ordenador. No se sube nada a ningún sitio.",
-  "startButton": "Descargar mi historial",
+  "startButton": "Obtener mi historial de Bandai",
   "stopButton": "Detener descarga",
   "statusStopping": "Deteniendo…",
   "statusStopped": "Descarga detenida. La copia guardada te permite reanudarla abajo.",
@@ -70,11 +70,11 @@
   "confirmDelete": "¿Eliminar la copia guardada de este navegador? Podrás volver a descargarla más tarde, pero se obtendrá de nuevo desde Bandai. Los archivos que ya hayas descargado no se ven afectados.",
   "cancelButton": "Cancelar",
   "privacySaved": "Se guarda una copia en este navegador para reanudar una descarga detenida. Se elimina con «Eliminar copia guardada» o tras 30 días sin descargas, y está vinculada a tu número de socio verificado.",
-  "tokenAdvanced": "Avanzado: incluir mi token de sesión en el archivo (desactivado por defecto)",
+  "tokenAdvanced": "Avanzado: incluir mi token de sesión al guardar el archivo (desactivado por defecto)",
   "tokenNote": "Tu token de sesión de Bandai nunca se guarda. Solo se incluye en el archivo si activas la opción del token. De lo contrario, se lee de tu pestaña de Bandai al iniciar una descarga y solo se mantiene en memoria mientras esta se ejecuta.",
-  "includeTokenLabel": "Incluir mi token de sesión de Bandai TCG+ en el archivo",
+  "includeTokenLabel": "Al guardar el archivo, incluir también mi token de sesión de Bandai TCG+",
   "includeTokenWarning": "ADVERTENCIA: el token de sesión equivale a tu usuario y contraseña de Bandai TCG+. Cualquiera que lo tenga puede actuar como tú: inscribirte en eventos, cancelar tus inscripciones y leer o modificar tu cuenta. Marca esta opción solo si vas a entregar el archivo a alguien de total confianza.",
-  "includeTokenBenefit": "Compartir este token permite que side-6 obtenga automáticamente los resultados de los eventos a los que has asistido y actualice los resultados a diario.",
+  "includeTokenBenefit": "Para qué sirve: si envías el archivo a side-6, el token permite que side-6 obtenga los resultados de los eventos a los que asistes y los actualice a diario. Esta extensión nunca envía el archivo a ningún sitio; solo llega a side-6 si lo envías tú.",
   "failuresTitle": "Solicitudes fallidas",
   "stepList": "lista de eventos",
   "summaryTitle": "Tu historial de un vistazo",
@@ -89,7 +89,9 @@
   "summaryExcluded": "No contadas: {count} rondas (descansos, eventos por equipos, resultados poco claros)",
   "summaryNote": "Un resumen rápido calculado a partir de los datos de partidas descargados. El archivo contiene el historial completo.",
   "summaryBestNoField": "Mejor puesto: {rank}",
-  "includeTokenNoChanges": "Nunca usaremos el token para hacer cambios en tu nombre. Solo se utiliza para leer tu asistencia a eventos.",
-  "includeTokenReadOnly": "(Pediríamos un permiso de solo lectura más restrictivo, pero Bandai no lo admite actualmente)",
-  "includeTokenOptional": "Compartir el token es totalmente opcional. Si no lo compartes, solo obtenemos una instantánea actual de tu asistencia a eventos y no recibiremos actualizaciones hasta que compartas otro archivo."
+  "includeTokenNoChanges": "side-6 nunca usará el token para hacer cambios en tu nombre, solo para leer tu asistencia a eventos. Bandai no ofrece un token de solo lectura más limitado.",
+  "includeTokenOptional": "Compartir el token es totalmente opcional. Si no compartes el token sino solo los datos de los eventos, solo obtenemos una instantánea actual de tu asistencia a eventos y no recibiremos actualizaciones hasta que compartas otro archivo.",
+  "savedZipHintResume": "Reanudar descarga continúa desde la copia guardada y obtiene solo los eventos que no están terminados. Guardar la copia en el disco empaqueta la copia sin contactar con Bandai.",
+  "tokenIncluded": "Archivo actualizado: ahora incluye tu token de sesión. Haz clic en «Guardar archivo en el disco» para guardarlo.",
+  "tokenRemoved": "Archivo actualizado: ya no incluye tu token de sesión. Haz clic en «Guardar archivo en el disco» para guardarlo."
 }

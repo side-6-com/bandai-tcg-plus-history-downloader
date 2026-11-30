@@ -52,6 +52,7 @@ const retryButton = element<HTMLButtonElement>("retry");
 const openSiteButton = element<HTMLButtonElement>("open-site");
 const accountLine = element<HTMLParagraphElement>("account");
 const includeToken = element<HTMLInputElement>("include-token");
+const tokenStatus = element<HTMLParagraphElement>("token-status");
 const progressBar = element<HTMLProgressElement>("progress");
 const statusLine = element<HTMLParagraphElement>("status");
 const eventDetail = element<HTMLParagraphElement>("event-detail");
@@ -189,6 +190,7 @@ function showConfirm(kind: "delete" | "start-over"): void {
 function resetForNewRun(): void {
   revokeBlobURL();
   offeredZip = null;
+  tokenStatus.hidden = true;
   hideConfirm(false);
   downloadArea.replaceChildren();
   banner.hidden = true;
@@ -404,9 +406,14 @@ function downloadZipNow(
 
 /** Rebuilds the current zip when the token option changes. */
 function refreshZipOffer(): void {
+  tokenStatus.hidden = true;
   if (!offeredZip) return;
   const { files, token, membershipNumber, generatedAt } = offeredZip;
-  offerZip(files, token, membershipNumber, generatedAt);
+  // Ticking the box never saves anything: say so, and point at the save link.
+  if (offerZip(files, token, membershipNumber, generatedAt)) {
+    tokenStatus.textContent = t(includeToken.checked ? "tokenIncluded" : "tokenRemoved");
+    tokenStatus.hidden = false;
+  }
 }
 
 /** Brief report of what was downloaded; never blocks the download itself. */
@@ -531,6 +538,7 @@ function renderSaved(saved: SavedRunSummary | null): void {
       });
   // A finished download can still be topped up with events added since.
   resumeButton.textContent = t(saved.complete ? "updateButton" : "resumeButton");
+  savedZipHint.textContent = t(saved.complete ? "savedZipHint" : "savedZipHintResume");
   // A zip link already on the page is the same download: do not offer both.
   savedZipButton.hidden = offeredZip !== null;
   savedZipHint.hidden = offeredZip !== null;

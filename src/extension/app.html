@@ -19,7 +19,7 @@
 
       <div id="main-actions" class="actions">
         <button id="start" type="button" data-i18n="startButton" disabled>
-          Download my history
+          Get my history from Bandai
         </button>
         <button id="stop" type="button" class="secondary" data-i18n="stopButton" hidden>
           Stop download
@@ -56,6 +56,22 @@
       </section>
 
       <div id="download" class="result"></div>
+
+      <details class="token-export">
+        <summary data-i18n="tokenAdvanced">Advanced: include my session token when I save the archive (off by default)</summary>
+        <div class="token-export-body">
+          <label>
+            <input id="include-token" type="checkbox" autocomplete="off" />
+            <span data-i18n="includeTokenLabel">When I save the archive, also include my Bandai TCG+ session token</span>
+          </label>
+          <p id="token-status" class="token-status" role="status" hidden></p>
+          <p class="warning" role="note" data-i18n="includeTokenWarning"></p>
+          <p class="muted" data-i18n="includeTokenBenefit"></p>
+          <p class="muted" data-i18n="includeTokenNoChanges"></p>
+          <p class="muted" data-i18n="includeTokenOptional"></p>
+          <p class="muted" data-i18n="tokenNote"></p>
+        </div>
+      </details>
 
       <section id="saved" class="saved" hidden aria-labelledby="saved-title">
         <h2 id="saved-title" data-i18n="savedTitle">Saved copy in this browser</h2>
@@ -102,22 +118,6 @@
         <summary data-i18n="failuresTitle">Failed requests</summary>
         <ul id="failure-list"></ul>
         <p id="failure-more" class="muted" hidden></p>
-      </details>
-
-      <details class="token-export">
-        <summary data-i18n="tokenAdvanced">Advanced: include my session token in the archive (off by default)</summary>
-        <div class="token-export-body">
-          <label>
-            <input id="include-token" type="checkbox" autocomplete="off" />
-            <span data-i18n="includeTokenLabel">Include my Bandai TCG+ session token in the archive</span>
-          </label>
-          <p class="warning" role="note" data-i18n="includeTokenWarning"></p>
-          <p class="muted" data-i18n="includeTokenBenefit"></p>
-          <p class="muted" data-i18n="includeTokenNoChanges"></p>
-          <p class="muted" data-i18n="includeTokenReadOnly"></p>
-          <p class="muted" data-i18n="includeTokenOptional"></p>
-          <p class="muted" data-i18n="tokenNote"></p>
-        </div>
       </details>
 
       <details class="privacy">

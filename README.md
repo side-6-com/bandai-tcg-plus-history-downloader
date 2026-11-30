@@ -110,7 +110,7 @@ after an await), and only after it is granted does the toolbar button open
 `app.html` in a new tab. If the request is denied, no page opens; the next click
 asks again. Opening the page never starts a download. A partial or finished saved
 copy is continued only when the user chooses **Resume download** or **Check for
-new events**; a first download waits for **Download my history**. So opening the
+new events**; a first download waits for **Get my history from Bandai**. So opening the
 page can never fetch anything by itself.
 If no signed-in Bandai tab is open, it shows setup steps with
 **Open Bandai TCG+**, which opens the site in a background tab, checks for the

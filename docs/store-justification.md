@@ -25,7 +25,7 @@ scripting.executeScript({
   does not have to dig it out of developer tools and paste it in.
 - It runs in the page's **isolated world** (never `world: "MAIN"`), so it does
   not touch the page's JavaScript. It reads one key, once per run, only after
-  the user clicks "Download my history", and only in an already open
+  the user clicks "Get my history from Bandai", and only in an already open
   `www.bandai-tcg-plus.com` tab. No other site is ever scripted.
 - The value is validated (printable ASCII, at most 4096 characters), held in
   memory for the run and sent only to `api.bandai-tcg-plus.com`. It is never

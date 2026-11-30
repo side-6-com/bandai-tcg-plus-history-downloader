@@ -1,7 +1,7 @@
 {
   "appTitle": "Bandai TCG+ 歷史紀錄",
   "appIntro": "將你在 Bandai TCG+ 的活動、對戰結果與已登錄的牌組，儲存成這台電腦上的封存檔。不會上傳任何資料。",
-  "startButton": "下載我的紀錄",
+  "startButton": "從 Bandai 取得我的紀錄",
   "stopButton": "停止下載",
   "statusStopping": "正在停止…",
   "statusStopped": "下載已停止。你可以從下方的已儲存副本繼續。",
@@ -70,11 +70,11 @@
   "confirmDelete": "要從此瀏覽器刪除已儲存副本嗎？你之後可以再次下載，但需要重新從 Bandai 取得。你已下載的封存檔不受影響。",
   "cancelButton": "取消",
   "privacySaved": "瀏覽器會保留一份副本，讓中斷的下載可以繼續。使用「刪除已儲存副本」或 30 天沒有下載後，副本會被刪除，並與你已驗證的會員編號綁定。",
-  "tokenAdvanced": "進階：在封存檔中包含我的工作階段權杖（預設關閉）",
+  "tokenAdvanced": "進階：儲存封存檔時包含我的工作階段權杖（預設關閉）",
   "tokenNote": "你的 Bandai 工作階段權杖絕不會被儲存。只有開啟權杖選項時，它才會包含在封存檔中。否則，它只會在下載開始時從你的 Bandai 分頁讀取，並僅在執行期間保留於記憶體中。",
-  "includeTokenLabel": "在封存檔中包含我的 Bandai TCG+ 工作階段權杖",
+  "includeTokenLabel": "儲存封存檔時，同時包含我的 Bandai TCG+ 工作階段權杖",
   "includeTokenWarning": "警告：工作階段權杖等同於你的 Bandai TCG+ 登入帳號與密碼。任何取得它的人都能以你的身分操作，包括報名活動、取消你的報名，以及讀取或變更你的帳戶資料。只有在你願意把封存檔交給完全信任的人時才勾選此項。",
-  "includeTokenBenefit": "分享此權杖可讓 side-6 自動取得你參加過的活動的結果，並每天更新結果。",
+  "includeTokenBenefit": "用途：如果你把封存檔傳送給 side-6，side-6 可以用該權杖取得你參加的活動結果並每天更新。本擴充功能從不把封存檔傳送到任何地方；只有你自己傳送時，它才會到達 side-6。",
   "failuresTitle": "失敗的請求",
   "stepList": "活動清單",
   "summaryTitle": "你的紀錄總覽",
@@ -89,7 +89,9 @@
   "summaryExcluded": "未計入：{count} 輪（輪空、團體賽、結果不明）",
   "summaryNote": "這是根據下載的對戰資料計算的簡要總覽。完整歷史記錄在封存檔中。",
   "summaryBestNoField": "最佳名次：第 {rank} 名",
-  "includeTokenNoChanges": "我們絕不會使用該權杖代你進行任何變更。它僅用於讀取你的活動參加紀錄。",
-  "includeTokenReadOnly": "（我們本希望申請更嚴格的唯讀權限，但 Bandai 目前不支援）",
-  "includeTokenOptional": "分享權杖完全出於自願。若不分享，我們只能取得你截至目前參加活動的快照，在你分享新的封存檔之前不會收到更新。"
+  "includeTokenNoChanges": "side-6 絕不會使用該權杖代你進行任何變更，只用於讀取你的活動參加紀錄。Bandai 沒有提供權限更受限的唯讀權杖。",
+  "includeTokenOptional": "分享權杖完全出於自願。若不分享權杖而只分享活動資料，我們只能取得你截至目前參加活動的快照，在你分享新的封存檔之前不會收到更新。",
+  "savedZipHintResume": "繼續下載會從已儲存副本繼續，只取得尚未完成的活動。將副本儲存到磁碟只是封裝該副本，不會連線至 Bandai。",
+  "tokenIncluded": "封存檔已更新：現在包含你的工作階段權杖。點擊「將封存檔儲存到磁碟」進行儲存。",
+  "tokenRemoved": "封存檔已更新：不再包含你的工作階段權杖。點擊「將封存檔儲存到磁碟」進行儲存。"
 }

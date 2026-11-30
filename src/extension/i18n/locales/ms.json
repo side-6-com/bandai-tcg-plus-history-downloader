@@ -1,7 +1,7 @@
 {
   "appTitle": "Sejarah Bandai TCG+",
   "appIntro": "Simpan salinan sejarah Bandai TCG+ anda — acara, keputusan perlawanan dan senarai dek berdaftar — sebagai arkib pada komputer ini. Tiada apa-apa dimuat naik.",
-  "startButton": "Muat turun sejarah saya",
+  "startButton": "Dapatkan sejarah saya daripada Bandai",
   "stopButton": "Hentikan muat turun",
   "statusStopping": "Menghentikan…",
   "statusStopped": "Muat turun dihentikan. Salinan tersimpan membolehkan anda menyambungnya di bawah.",
@@ -70,11 +70,11 @@
   "confirmDelete": "Padam salinan tersimpan daripada pelayar ini? Anda boleh memuat turunnya semula kemudian, tetapi ia akan diambil semula daripada Bandai. Arkib yang telah anda muat turun tidak terjejas.",
   "cancelButton": "Batal",
   "privacySaved": "Satu salinan kekal dalam pelayar ini supaya muat turun yang terhenti boleh disambung. Ia dipadam oleh “Padam salinan tersimpan” atau selepas 30 hari tanpa muat turun, dan dipautkan kepada nombor keahlian anda yang disahkan.",
-  "tokenAdvanced": "Lanjutan: sertakan token sesi saya dalam arkib (mati secara lalai)",
+  "tokenAdvanced": "Lanjutan: sertakan token sesi saya apabila saya menyimpan arkib (mati secara lalai)",
   "tokenNote": "Token sesi Bandai anda tidak pernah disimpan. Ia hanya disertakan dalam arkib jika anda menghidupkan pilihan token. Jika tidak, ia dibaca daripada tab Bandai anda apabila muat turun bermula dan hanya disimpan dalam memori semasa ia berjalan.",
-  "includeTokenLabel": "Sertakan token sesi Bandai TCG+ saya dalam arkib",
+  "includeTokenLabel": "Apabila saya menyimpan arkib, sertakan juga token sesi Bandai TCG+ saya",
   "includeTokenWarning": "AMARAN: token sesi anda sama seperti nama pengguna dan kata laluan Bandai TCG+. Sesiapa yang memilikinya boleh bertindak sebagai anda, termasuk mendaftar untuk acara, membatalkan penyertaan anda, dan membaca atau menukar akaun anda. Tandakan pilihan ini hanya jika anda akan memberikan arkib itu kepada seseorang yang anda percayai sepenuhnya.",
-  "includeTokenBenefit": "Berkongsi token ini membolehkan side-6 mengambil keputusan acara yang anda hadiri secara automatik dan mengemas kini keputusan itu setiap hari.",
+  "includeTokenBenefit": "Tujuan: jika anda menghantar arkib kepada side-6, token membolehkan side-6 mengambil keputusan acara yang anda hadiri dan mengemas kininya setiap hari. Sambungan ini tidak pernah menghantar arkib ke mana-mana; ia hanya sampai kepada side-6 jika anda sendiri menghantarnya.",
   "failuresTitle": "Permintaan yang gagal",
   "stepList": "senarai acara",
   "summaryTitle": "Sejarah anda secara ringkas",
@@ -89,7 +89,9 @@
   "summaryExcluded": "Tidak dikira: {count} pusingan (bye, acara pasukan, keputusan tidak jelas)",
   "summaryNote": "Ringkasan pantas yang dikira daripada data perlawanan yang dimuat turun. Arkib mengandungi sejarah penuh.",
   "summaryBestNoField": "Kedudukan terbaik: {rank}",
-  "includeTokenNoChanges": "Kami tidak akan sekali-kali menggunakan token itu untuk membuat perubahan bagi pihak anda. Ia hanya digunakan untuk membaca kehadiran acara anda.",
-  "includeTokenReadOnly": "(Kami ingin meminta kebenaran baca sahaja yang lebih terhad, tetapi ia belum disokong oleh Bandai buat masa ini)",
-  "includeTokenOptional": "Berkongsi token adalah pilihan sepenuhnya. Jika tidak berkongsi, kami hanya menerima gambaran semasa kehadiran acara anda setakat ini dan tidak akan menerima kemas kini sehingga anda berkongsi arkib lain."
+  "includeTokenNoChanges": "side-6 tidak akan sekali-kali menggunakan token untuk membuat perubahan bagi pihak anda, hanya untuk membaca kehadiran acara anda. Bandai tidak menawarkan token baca sahaja yang lebih terhad.",
+  "includeTokenOptional": "Berkongsi token adalah pilihan sepenuhnya. Jika anda tidak berkongsi token tetapi hanya data acara, kami hanya menerima gambaran semasa kehadiran acara anda setakat ini dan tidak akan menerima kemas kini sehingga anda berkongsi arkib lain.",
+  "savedZipHintResume": "Sambung muat turun meneruskan daripada salinan tersimpan dan hanya mengambil acara yang belum selesai. Menyimpan salinan ke cakera hanya membungkus salinan tanpa menghubungi Bandai.",
+  "tokenIncluded": "Arkib dikemas kini: kini ia mengandungi token sesi anda. Klik “Simpan arkib ke cakera” untuk menyimpannya.",
+  "tokenRemoved": "Arkib dikemas kini: ia tidak lagi mengandungi token sesi anda. Klik “Simpan arkib ke cakera” untuk menyimpannya."
 }
