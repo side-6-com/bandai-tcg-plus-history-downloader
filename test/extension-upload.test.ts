@@ -22,6 +22,10 @@ import {
   UploadTooLargeError,
   uploadEndpoint,
   uploadOriginPattern,
+  uploadPermissionRequest,
+  uploadPermissionsGranted,
+  UPLOAD_TIMEOUT_MS,
+  RECEIPT_MAX_BYTES,
   type UploadArchive,
   type UploadOutcome,
 } from "../src/extension/upload";
@@ -35,6 +39,8 @@ const vectors = JSON.parse(
 const TOKEN = "fixture-token-value";
 const MEMBERSHIP = "0000935251";
 const RUN_MS = Date.UTC(2026, 7, 22, 23, 59);
+const RECEIPT_FOR_ONE = "4bf5122f-3445-84c5-bbde-2ebb8cd2b7e3";
+const RECEIPT_FOR_123 = "039058c6-f2c0-8b49-ac53-3b0a4d14ef77";
 const RECEIPT = "3f2b8c1e-9d4a-4b7e-8f6a-1c2d3e4f5a6b";
 
 const FILES = new Map([
@@ -363,11 +369,19 @@ describe("postEnvelope responses", () => {
     {
       status: 201,
       body: JSON.stringify({ receiptId: "not-a-uuid" }),
-      expected: { kind: "bad-response" },
+      expected: { kind: "bad-response", receiptId: RECEIPT_FOR_123 },
     },
-    { status: 201, body: JSON.stringify({}), expected: { kind: "bad-response" } },
-    { status: 201, body: "not json", expected: { kind: "bad-response" } },
-    { status: 201, body: "[]", expected: { kind: "bad-response" } },
+    {
+      status: 201,
+      body: JSON.stringify({}),
+      expected: { kind: "bad-response", receiptId: RECEIPT_FOR_123 },
+    },
+    {
+      status: 201,
+      body: "not json",
+      expected: { kind: "bad-response", receiptId: RECEIPT_FOR_123 },
+    },
+    { status: 201, body: "[]", expected: { kind: "bad-response", receiptId: RECEIPT_FOR_123 } },
     { status: 429, body: "", expected: { kind: "rate-limited" } },
     { status: 503, body: "", expected: { kind: "unavailable" } },
     { status: 400, body: "", expected: { kind: "invalid" } },
@@ -387,6 +401,31 @@ describe("postEnvelope responses", () => {
 });
 
 describe("network errors", () => {
+  it("preserves the receipt if the retry runs out of quota", async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError("lost response"))
+      .mockResolvedValueOnce(new Response(null, { status: 429 }));
+    expect(await postEnvelope(new Uint8Array([1]), { origin: UPLOAD_ORIGIN, fetchImpl })).toEqual({
+      kind: "network",
+      receiptId: RECEIPT_FOR_ONE,
+    });
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the receipt and stops the retry if consent was revoked", async () => {
+    const containsPermission = vi.fn().mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    const fetchImpl = vi.fn().mockRejectedValueOnce(new TypeError("lost response"));
+    expect(
+      await postEnvelope(new Uint8Array([1]), {
+        origin: UPLOAD_ORIGIN,
+        fetchImpl,
+        containsPermission,
+      }),
+    ).toEqual({ kind: "network", receiptId: RECEIPT_FOR_ONE });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
   it("retries with the same sealed bytes and never re-seals", async () => {
     const { recipient } = await uploadKey(vectors.kat.recipientPrivateKey);
     const bodies: Uint8Array[] = [];
@@ -420,7 +459,128 @@ describe("network errors", () => {
     });
     expect(await postEnvelope(new Uint8Array([1]), { origin: UPLOAD_ORIGIN, fetchImpl })).toEqual({
       kind: "network",
+      receiptId: RECEIPT_FOR_ONE,
     });
     expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("upload permission grants", () => {
+  it("requires Firefox to report the native data grants explicitly", async () => {
+    const request = uploadPermissionRequest(UPLOAD_ORIGIN, true, true);
+    const contains = async () => true;
+    const getAll = vi
+      .fn()
+      .mockResolvedValueOnce({ origins: request.origins })
+      .mockResolvedValueOnce({
+        origins: request.origins,
+        data_collection: ["personallyIdentifyingInfo"],
+      })
+      .mockResolvedValueOnce({
+        origins: request.origins,
+        data_collection: request.data_collection,
+      });
+    await expect(uploadPermissionsGranted({ contains, getAll }, request)).resolves.toBe(false);
+    await expect(uploadPermissionsGranted({ contains, getAll }, request)).resolves.toBe(false);
+    await expect(uploadPermissionsGranted({ contains, getAll }, request)).resolves.toBe(true);
+  });
+
+  it("requests Firefox data grants according to the upload token choice", () => {
+    expect(uploadPermissionRequest(UPLOAD_ORIGIN, true, false)).toEqual({
+      origins: [uploadOriginPattern(UPLOAD_ORIGIN)],
+      data_collection: ["personallyIdentifyingInfo"],
+    });
+    expect(uploadPermissionRequest(UPLOAD_ORIGIN, true, true).data_collection).toEqual([
+      "personallyIdentifyingInfo",
+      "authenticationInfo",
+    ]);
+    expect(uploadPermissionRequest(UPLOAD_ORIGIN, false, true)).toEqual({
+      origins: [uploadOriginPattern(UPLOAD_ORIGIN)],
+    });
+  });
+
+  it("stops when permission is revoked while sealing", async () => {
+    const { recipient } = await uploadKey(vectors.kat.recipientPrivateKey);
+    const fetchImpl = vi.fn(async () => created());
+    let checks = 0;
+    expect(
+      await sendUpload(async () => archive(false), {
+        origin: UPLOAD_ORIGIN,
+        keys: [recipient],
+        fetchImpl,
+        requestPermission: async () => true,
+        containsPermission: async () => ++checks === 1,
+        sealImpl: async () => new Uint8Array([1]),
+      }),
+    ).toEqual({ kind: "permission-denied" });
+    expect(checks).toBe(2);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("stops before preparation if the native grants cannot be confirmed", async () => {
+    const { recipient } = await uploadKey(vectors.kat.recipientPrivateKey);
+    const fetchImpl = vi.fn(async () => created());
+    const sealImpl = vi.fn(async () => new Uint8Array([1]));
+    const prepare = vi.fn(async () => archive(false));
+    expect(
+      await sendUpload(prepare, {
+        origin: UPLOAD_ORIGIN,
+        keys: [recipient],
+        fetchImpl,
+        sealImpl,
+        requestPermission: async () => true,
+        containsPermission: async () => false,
+      }),
+    ).toEqual({ kind: "permission-denied" });
+    expect(prepare).not.toHaveBeenCalled();
+    expect(sealImpl).not.toHaveBeenCalled();
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+});
+
+describe("upload bounds", () => {
+  it("rejects an oversized receipt", async () => {
+    expect(
+      await postEnvelope(new Uint8Array([1]), {
+        origin: UPLOAD_ORIGIN,
+        fetchImpl: async () => new Response("x".repeat(RECEIPT_MAX_BYTES + 1), { status: 201 }),
+      }),
+    ).toEqual({ kind: "bad-response", receiptId: RECEIPT_FOR_ONE });
+  });
+
+  it("times out a stalled fetch and retries once", async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchImpl = vi.fn(
+        (_input: string, _init: RequestInit) => new Promise<Response>(() => {}),
+      );
+      const outcome = postEnvelope(new Uint8Array([1]), { origin: UPLOAD_ORIGIN, fetchImpl });
+      await vi.advanceTimersByTimeAsync(UPLOAD_TIMEOUT_MS * 2);
+      expect(await outcome).toEqual({ kind: "network", receiptId: RECEIPT_FOR_ONE });
+      expect(fetchImpl).toHaveBeenCalledTimes(2);
+      expect((fetchImpl.mock.calls[0][1].signal as AbortSignal).aborted).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("times out a stalled receipt", async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchImpl = async () =>
+        new Response(
+          new ReadableStream<Uint8Array>({
+            start() {
+              /* No receipt bytes arrive. */
+            },
+          }),
+          { status: 201 },
+        );
+      const outcome = postEnvelope(new Uint8Array([1]), { origin: UPLOAD_ORIGIN, fetchImpl });
+      await vi.advanceTimersByTimeAsync(UPLOAD_TIMEOUT_MS);
+      expect(await outcome).toEqual({ kind: "bad-response", receiptId: RECEIPT_FOR_ONE });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

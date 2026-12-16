@@ -48,7 +48,10 @@ paste credentials).
 | `https://upload.side-6.com/*` (placeholder; the release sets the real origin in `src/extension/uploadConfig.ts`) | Sends the export to side-6's upload service, only when the user clicks **Send to side-6**.             |
 
 They are optional so nothing is granted until the user asks: the Bandai origins
-at the toolbar click, the upload origin at the Send click. The upload origin is
+at the toolbar click, the upload origin at the Send click. On Firefox, the
+Send click also requests the optional personallyIdentifyingInfo data grant,
+and requests authenticationInfo only when the upload token checkbox is ticked.
+The grant is checked again before posting to honor revocation. The upload origin is
 only requested when the upload is configured (an upload key is pinned).
 
 ## Data handling

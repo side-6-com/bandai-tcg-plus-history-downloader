@@ -112,7 +112,7 @@
   "uploadRateLimited": "side-6 は現在アップロードが集中しています。しばらく待ってからもう一度お試しください。",
   "uploadUnavailable": "side-6 は現在アップロードを受け付けられません。後でもう一度お試しください。",
   "uploadInvalid": "side-6 はアップロードを無効として拒否しました。",
-  "uploadBadResponse": "side-6 から予期しない応答がありました。アップロードが届いていない可能性があります。再送する前に確認してください。",
-  "uploadNetworkError": "side-6 に接続できませんでした。アップロードは送信されていません。",
+  "uploadBadResponse": "side-6 から予期しない応答がありました。アップロードが届いていない可能性があります。再送する前に確認してください。 受付 ID：{receipt}",
+  "uploadNetworkError": "side-6 からの応答が届きませんでした。アップロードは届いている可能性があります。再送する前に確認してください。 受付 ID：{receipt}",
   "uploadFailed": "アップロードに失敗しました。"
 }

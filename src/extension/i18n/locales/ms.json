@@ -112,7 +112,7 @@
   "uploadRateLimited": "side-6 sedang menerima terlalu banyak muat naik. Tunggu sebentar, kemudian cuba lagi.",
   "uploadUnavailable": "side-6 tidak dapat menerima muat naik sekarang. Cuba lagi nanti.",
   "uploadInvalid": "side-6 menolak muat naik sebagai tidak sah.",
-  "uploadBadResponse": "side-6 menjawab dengan cara yang tidak dijangka, jadi muat naik mungkin tidak tiba. Semak sebelum menghantar semula.",
-  "uploadNetworkError": "Tidak dapat menghubungi side-6. Muat naik tidak dihantar.",
+  "uploadBadResponse": "side-6 menjawab dengan cara yang tidak dijangka, jadi muat naik mungkin tidak tiba. Semak sebelum menghantar semula. Resit: {receipt}",
+  "uploadNetworkError": "Respons daripada side-6 terputus. Muat naik mungkin telah diterima; semak sebelum menghantar semula. Resit: {receipt}",
   "uploadFailed": "Muat naik gagal."
 }

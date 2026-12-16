@@ -112,7 +112,7 @@
   "uploadRateLimited": "side-6 is receiving too many uploads right now. Wait a while, then try again.",
   "uploadUnavailable": "side-6 cannot accept uploads right now. Try again later.",
   "uploadInvalid": "side-6 rejected the upload as invalid.",
-  "uploadBadResponse": "side-6 answered unexpectedly, so the upload may not have arrived. Check before sending again.",
-  "uploadNetworkError": "Could not reach side-6. The upload was not sent.",
+  "uploadBadResponse": "side-6 answered unexpectedly, so the upload may not have arrived. Check before sending again. Receipt: {receipt}",
+  "uploadNetworkError": "Lost the response from side-6. The upload may have arrived; check before sending again. Receipt: {receipt}",
   "uploadFailed": "The upload failed."
 }

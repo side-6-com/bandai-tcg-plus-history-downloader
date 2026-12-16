@@ -166,8 +166,12 @@ off by default, independent of the save option, and never remembered. The
 consent copy above the button explains what happens with and without the
 token. The zip is sealed into the `s6up` envelope with side-6's pinned key
 (`src/core/envelope.ts`) and posted to `<UPLOAD_ORIGIN>/v1/uploads`; a network
-error retries with the same sealed bytes. Nothing runs while the key list is
-empty: the section stays hidden, and the shipped build pins no key.
+error retries once with the same sealed bytes. If the response is lost, the
+extension can show the matching receipt UUID even when it cannot confirm
+delivery. The request and receipt read each have a 30-second limit. On Firefox,
+Send asks for optional personal data permission and also requests authentication
+data permission when the token checkbox is ticked. The Send section stays
+hidden until the release pins an upload key.
 
 Store review text, including why `scripting` is needed, is in
 [docs/store-justification.md](docs/store-justification.md).

@@ -112,7 +112,7 @@
   "uploadRateLimited": "side-6 当前收到太多上传。请稍后再试。",
   "uploadUnavailable": "side-6 当前无法接受上传。请稍后再试。",
   "uploadInvalid": "side-6 以无效为由拒绝了上传。",
-  "uploadBadResponse": "side-6 返回了意外的响应，上传可能未送达。请先确认再重新发送。",
-  "uploadNetworkError": "无法连接 side-6。上传未发送。",
+  "uploadBadResponse": "side-6 返回了意外的响应，上传可能未送达。请先确认再重新发送。回执：{receipt}",
+  "uploadNetworkError": "未收到 side-6 的响应。上传可能已送达；再次发送前请先确认。回执：{receipt}",
   "uploadFailed": "上传失败。"
 }

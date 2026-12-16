@@ -112,7 +112,7 @@
   "uploadRateLimited": "side-6 está recibiendo demasiadas subidas ahora mismo. Espera un rato y vuelve a intentarlo.",
   "uploadUnavailable": "side-6 no puede aceptar subidas ahora mismo. Vuelve a intentarlo más tarde.",
   "uploadInvalid": "side-6 rechazó la subida por no ser válida.",
-  "uploadBadResponse": "side-6 respondió de forma inesperada, así que puede que la subida no haya llegado. Compruébalo antes de volver a enviarla.",
-  "uploadNetworkError": "No se pudo contactar con side-6. La subida no se envió.",
+  "uploadBadResponse": "side-6 respondió de forma inesperada, así que puede que la subida no haya llegado. Compruébalo antes de volver a enviarla. Recibo: {receipt}",
+  "uploadNetworkError": "Se perdió la respuesta de side-6. Es posible que la subida haya llegado; compruébalo antes de enviarla de nuevo. Recibo: {receipt}",
   "uploadFailed": "La subida falló."
 }

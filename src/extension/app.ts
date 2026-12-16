@@ -32,7 +32,8 @@ import { findAccountTab, lookupAccount, readTokenFromTab } from "./token";
 import {
   isUploadEnabled,
   sendUpload,
-  uploadOriginPattern,
+  uploadPermissionRequest,
+  uploadPermissionsGranted,
   type UploadArchive,
   type UploadOutcome,
 } from "./upload";
@@ -645,9 +646,7 @@ async function exportSaved(): Promise<void> {
  * account's saved copy. The upload checkbox decides whether the session token
  * is needed, and it is read only then.
  */
-async function loadUploadArchive(): Promise<UploadArchive | null> {
-  const includeToken = uploadIncludeToken.checked;
-
+async function loadUploadArchive(includeToken: boolean): Promise<UploadArchive | null> {
   if (offeredZip) {
     let token = offeredZip.token;
     if (includeToken && !token) {
@@ -697,10 +696,12 @@ function showUploadOutcome(outcome: UploadOutcome): void {
     return;
   }
   uploadStatus.hidden = false;
-  uploadStatus.textContent =
-    outcome.kind === "sent"
-      ? t("uploadReceipt", { receipt: outcome.receiptId })
-      : t(UPLOAD_OUTCOME_KEYS[outcome.kind]);
+  if (outcome.kind === "sent") {
+    uploadStatus.textContent = t("uploadReceipt", { receipt: outcome.receiptId });
+    return;
+  }
+  const parameters = "receiptId" in outcome ? { receipt: outcome.receiptId } : undefined;
+  uploadStatus.textContent = t(UPLOAD_OUTCOME_KEYS[outcome.kind], parameters);
 }
 
 /**
@@ -715,12 +716,19 @@ async function sendToSide6(): Promise<void> {
   uploadStatus.hidden = false;
   uploadStatus.textContent = t("uploadSending");
   try {
-    const outcome = await sendUpload(loadUploadArchive, {
+    const api = extensionApi();
+    const includeToken = uploadIncludeToken.checked;
+    const permission = uploadPermissionRequest(
+      UPLOAD_ORIGIN,
+      Boolean(api.runtime.getManifest().browser_specific_settings?.gecko),
+      includeToken,
+    );
+    const outcome = await sendUpload(() => loadUploadArchive(includeToken), {
       origin: UPLOAD_ORIGIN,
       keys: UPLOAD_KEYS,
       fetchImpl: (input, init) => fetch(input, init),
-      requestPermission: () =>
-        extensionApi().permissions.request({ origins: [uploadOriginPattern(UPLOAD_ORIGIN)] }),
+      requestPermission: () => api.permissions.request(permission),
+      containsPermission: () => uploadPermissionsGranted(api.permissions, permission),
     });
     showUploadOutcome(outcome);
   } catch {
