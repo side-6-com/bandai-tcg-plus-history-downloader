@@ -305,7 +305,6 @@ progress {
   gap: 8px;
 }
 
-
 #saved-zip-hint {
   margin: 8px 0 0;
   font-size: 12px;
@@ -383,6 +382,55 @@ details.token-export > summary {
 
 .token-export-body > :last-child {
   margin-bottom: 0;
+}
+
+.upload {
+  margin: 16px 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.upload h2 {
+  margin: 0 0 6px;
+  font-size: 15px;
+}
+
+.upload p {
+  margin: 0 0 10px;
+}
+
+.upload-consent-title {
+  font-weight: 600;
+}
+
+.upload-consent {
+  margin: 0 0 10px;
+  padding-left: 18px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.upload label {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.upload .muted {
+  margin: 8px 0 0;
+  font-size: 12px;
+}
+
+.upload .actions {
+  margin-top: 10px;
+}
+
+.upload-status {
+  margin: 8px 0 0;
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .privacy {

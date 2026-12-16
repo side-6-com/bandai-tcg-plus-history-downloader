@@ -10,9 +10,8 @@
     <main>
       <h1 data-i18n="appTitle">Bandai TCG+ history</h1>
       <p class="intro" data-i18n="appIntro">
-        Save a copy of your Bandai TCG+ history — your events, match results and
-        registered decklists — as an archive on this computer. Nothing is
-        uploaded anywhere.
+        Save a copy of your Bandai TCG+ history — your events, match results and registered
+        decklists — as an archive on this computer. Nothing is uploaded anywhere.
       </p>
 
       <p id="account" class="account" hidden></p>
@@ -58,11 +57,16 @@
       <div id="download" class="result"></div>
 
       <details class="token-export">
-        <summary data-i18n="tokenAdvanced">Advanced: Enable automatic daily updates by including my session token when I save the archive (off by default)</summary>
+        <summary data-i18n="tokenAdvanced">
+          Advanced: Enable automatic daily updates by including my session token when I save the
+          archive (off by default)
+        </summary>
         <div class="token-export-body">
           <label>
             <input id="include-token" type="checkbox" autocomplete="off" />
-            <span data-i18n="includeTokenLabel">When I save the archive, also include my Bandai TCG+ session token</span>
+            <span data-i18n="includeTokenLabel"
+              >When I save the archive, also include my Bandai TCG+ session token</span
+            >
           </label>
           <p id="token-status" class="token-status" role="status" hidden></p>
           <p class="benefit" role="note" data-i18n="includeTokenBenefit"></p>
@@ -72,6 +76,29 @@
           <p class="muted" data-i18n="tokenNote"></p>
         </div>
       </details>
+
+      <section id="upload" class="upload" hidden aria-labelledby="upload-title">
+        <h2 id="upload-title" data-i18n="uploadTitle">Send to side-6</h2>
+        <p data-i18n="uploadIntro"></p>
+        <p class="upload-consent-title" data-i18n="uploadConsentTitle"></p>
+        <ul class="upload-consent">
+          <li data-i18n="uploadConsentRefresh"></li>
+          <li data-i18n="uploadConsentPublic"></li>
+          <li data-i18n="uploadConsentReview"></li>
+          <li id="upload-consent-deletion"></li>
+        </ul>
+        <label>
+          <input id="upload-include-token" type="checkbox" autocomplete="off" />
+          <span data-i18n="uploadIncludeTokenLabel"></span>
+        </label>
+        <p class="muted" data-i18n="uploadTokenNote"></p>
+        <div class="actions">
+          <button id="upload-send" type="button" data-i18n="uploadButton" disabled>
+            Send to side-6
+          </button>
+        </div>
+        <p id="upload-status" class="upload-status" role="status" hidden></p>
+      </section>
 
       <section id="saved" class="saved" hidden aria-labelledby="saved-title">
         <h2 id="saved-title" data-i18n="savedTitle">Saved copy in this browser</h2>
@@ -87,9 +114,8 @@
             </button>
           </div>
           <p id="saved-zip-hint" class="muted" data-i18n="savedZipHint">
-            Check for new events continues from the saved copy and gets only
-            new events from Bandai. Save archive to disk bundles the saved copy
-            without contacting Bandai.
+            Check for new events continues from the saved copy and gets only new events from Bandai.
+            Save archive to disk bundles the saved copy without contacting Bandai.
           </p>
         </div>
         <div id="confirm" class="confirm" role="alertdialog" aria-labelledby="confirm-text" hidden>

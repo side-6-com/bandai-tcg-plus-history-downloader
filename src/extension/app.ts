@@ -29,6 +29,14 @@ import {
   progressTitle,
 } from "./progress";
 import { findAccountTab, lookupAccount, readTokenFromTab } from "./token";
+import {
+  isUploadEnabled,
+  sendUpload,
+  uploadOriginPattern,
+  type UploadArchive,
+  type UploadOutcome,
+} from "./upload";
+import { UPLOAD_DELETION_CONTACT, UPLOAD_KEYS, UPLOAD_ORIGIN } from "./uploadConfig";
 import { buildHistoryZip, ExportBlockedError, zipFileName } from "./zip";
 
 // Catalogs load asynchronously from the packaged JSON files; until then `t`
@@ -66,6 +74,11 @@ const failureList = element<HTMLUListElement>("failure-list");
 const failureMore = element<HTMLParagraphElement>("failure-more");
 const summarySection = element<HTMLElement>("summary");
 const summaryList = element<HTMLUListElement>("summary-list");
+const uploadSection = element<HTMLElement>("upload");
+const uploadIncludeToken = element<HTMLInputElement>("upload-include-token");
+const uploadSendButton = element<HTMLButtonElement>("upload-send");
+const uploadStatus = element<HTMLParagraphElement>("upload-status");
+const uploadConsentDeletion = element<HTMLLIElement>("upload-consent-deletion");
 const savedSection = element<HTMLElement>("saved");
 const savedInfo = element<HTMLParagraphElement>("saved-info");
 const savedChoices = element<HTMLDivElement>("saved-choices");
@@ -111,6 +124,9 @@ let refreshOnIdle = false;
 let hasSavedRun = false;
 let pendingConfirm: "delete" | null = null;
 let confirmTrigger: HTMLElement | null = null;
+/** No pinned upload key means no upload UI and no upload code path. */
+const uploadEnabled = isUploadEnabled(UPLOAD_KEYS);
+uploadSection.hidden = !uploadEnabled;
 /** Poll for the sign-in after the setup card opens the site in a background tab. */
 let autoRetryTimer: ReturnType<typeof setInterval> | null = null;
 /** Guards the poll so a slow check never overlaps the next tick. */
@@ -175,8 +191,7 @@ function hideConfirm(restoreFocus = true): void {
 function showConfirm(kind: "delete"): void {
   if (!hasSavedRun || running) return;
   pendingConfirm = kind;
-  confirmTrigger =
-    document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  confirmTrigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   confirmText.textContent = t("confirmDelete");
   confirmYes.textContent = t("deleteSavedButton");
   savedChoices.hidden = true;
@@ -228,9 +243,7 @@ function showError(error: unknown): void {
     return;
   }
   statusLine.textContent =
-    error instanceof Error
-      ? t("errorDetail", { message: error.message })
-      : t("unexpectedError");
+    error instanceof Error ? t("errorDetail", { message: error.message }) : t("unexpectedError");
 }
 
 function renderFailureCount(count: number): void {
@@ -454,8 +467,7 @@ function renderFailures(failureEntries: DownloadResult["manifest"]["failures"]):
 
   const hiddenCount = Math.max(0, failureEntries.length - MAX_LISTED_FAILURES);
   failureMore.hidden = hiddenCount === 0;
-  failureMore.textContent =
-    hiddenCount > 0 ? t("failureMore", { count: hiddenCount }) : "";
+  failureMore.textContent = hiddenCount > 0 ? t("failureMore", { count: hiddenCount }) : "";
 }
 
 function finishRun(
@@ -501,6 +513,8 @@ function setBusy(busy: boolean): void {
   running = busy;
   startButton.disabled = busy;
   includeToken.disabled = busy;
+  uploadIncludeToken.disabled = busy;
+  uploadSendButton.disabled = busy || !uploadEnabled;
   resumeButton.disabled = busy;
   savedZipButton.disabled = busy;
   deleteSavedButton.disabled = busy;
@@ -621,6 +635,96 @@ async function exportSaved(): Promise<void> {
     }
   } catch (error) {
     showError(error);
+  } finally {
+    setBusy(false);
+  }
+}
+
+/**
+ * The archive to upload: the zip already offered above, or the displayed
+ * account's saved copy. The upload checkbox decides whether the session token
+ * is needed, and it is read only then.
+ */
+async function loadUploadArchive(): Promise<UploadArchive | null> {
+  const includeToken = uploadIncludeToken.checked;
+
+  if (offeredZip) {
+    let token = offeredZip.token;
+    if (includeToken && !token) {
+      token = await savedExportToken(offeredZip.membershipNumber);
+      if (!token) return null;
+    }
+    return {
+      files: offeredZip.files,
+      token,
+      membershipNumber: offeredZip.membershipNumber,
+      nowMs: runTime(offeredZip.generatedAt),
+      includeToken,
+    };
+  }
+
+  if (!database || !displayedAccount) return null;
+  const membershipNumber = displayedAccount;
+  const saved = summarizeSavedRun(await database.forAccount(membershipNumber).loadAll());
+  if (!saved) return null;
+  const token = includeToken ? await savedExportToken(membershipNumber) : null;
+  if (includeToken && !token) return null;
+  return {
+    files: saved.files,
+    token,
+    membershipNumber,
+    nowMs: runTime(saved.manifest.generatedAt),
+    includeToken,
+  };
+}
+
+const UPLOAD_OUTCOME_KEYS = {
+  "permission-denied": "uploadPermissionDenied",
+  "nothing-to-send": "uploadNothingToSend",
+  blocked: "exportBlocked",
+  "too-large": "uploadTooLarge",
+  "rate-limited": "uploadRateLimited",
+  unavailable: "uploadUnavailable",
+  invalid: "uploadInvalid",
+  "bad-response": "uploadBadResponse",
+  network: "uploadNetworkError",
+  failed: "uploadFailed",
+} as const;
+
+function showUploadOutcome(outcome: UploadOutcome): void {
+  if (outcome.kind === "not-configured") {
+    uploadSection.hidden = true;
+    return;
+  }
+  uploadStatus.hidden = false;
+  uploadStatus.textContent =
+    outcome.kind === "sent"
+      ? t("uploadReceipt", { receipt: outcome.receiptId })
+      : t(UPLOAD_OUTCOME_KEYS[outcome.kind]);
+}
+
+/**
+ * Sends the current archive to side-6. The permission request is the first
+ * await (inside sendUpload): Firefox drops the user gesture as soon as the
+ * click handler awaits, and a denial leaves the button in place so the next
+ * click asks again.
+ */
+async function sendToSide6(): Promise<void> {
+  if (running || !uploadEnabled) return;
+  setBusy(true);
+  uploadStatus.hidden = false;
+  uploadStatus.textContent = t("uploadSending");
+  try {
+    const outcome = await sendUpload(loadUploadArchive, {
+      origin: UPLOAD_ORIGIN,
+      keys: UPLOAD_KEYS,
+      fetchImpl: (input, init) => fetch(input, init),
+      requestPermission: () =>
+        extensionApi().permissions.request({ origins: [uploadOriginPattern(UPLOAD_ORIGIN)] }),
+    });
+    showUploadOutcome(outcome);
+  } catch {
+    uploadStatus.textContent = t("uploadFailed");
   } finally {
     setBusy(false);
   }
@@ -856,6 +960,7 @@ stopButton.addEventListener("click", () => {
   statusLine.textContent = t("statusStopping");
 });
 resumeButton.addEventListener("click", () => void act("resume"));
+uploadSendButton.addEventListener("click", () => void sendToSide6());
 savedZipButton.addEventListener("click", () => void exportSaved());
 deleteSavedButton.addEventListener("click", () => showConfirm("delete"));
 confirmCancel.addEventListener("click", () => hideConfirm());
@@ -895,6 +1000,11 @@ void (async () => {
     locale = page.locale;
     t = page.t;
     statusLine.textContent = t("statusChecking");
+    if (uploadEnabled) {
+      uploadConsentDeletion.textContent = t("uploadConsentDeletion", {
+        contact: UPLOAD_DELETION_CONTACT,
+      });
+    }
 
     let purged = new Set<string>();
     try {
