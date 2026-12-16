@@ -99,11 +99,16 @@ may build on the same history. A one-off export does not need the token. The
 token is still never stored in the extension's IndexedDB, never written to
 `manifest.json`, and every downloaded response is still checked for it.
 
-Click the toolbar button. The extension requests access to exactly two origins:
+Click the toolbar button. The extension requests access to exactly two Bandai
+origins:
 
 - `https://www.bandai-tcg-plus.com/*` — to read the signed-in app's
   `localStorage.userToken` from a Bandai tab.
 - `https://api.bandai-tcg-plus.com/*` — to download the history.
+
+The optional upload origin (`UPLOAD_ORIGIN` in
+`src/extension/uploadConfig.ts`) is requested separately, from the upload
+button's own click.
 
 The request is raised from the click itself (Firefox drops the user gesture
 after an await), and only after it is granted does the toolbar button open
@@ -132,7 +137,8 @@ checkbox. The extension page's own `fetch` talks to the API directly with no
 custom `User-Agent`.
 
 The resulting zip is personal data: it includes opponents' names and membership
-numbers. Nothing is uploaded anywhere. Firefox gives every install its own
+numbers. Nothing is uploaded unless you choose **Send to side-6** (below).
+Firefox gives every install its own
 `moz-extension://<uuid>` origin; that per-install origin is a small fingerprint,
 though this extension exposes no web-accessible resources to pages.
 
@@ -150,6 +156,19 @@ displayed account's run after an inline confirmation. Uninstalling removes all
 saved data, and opening the download page purges runs with no writes in the last
 30 days. Runs from versions before 0.3.0 stay unassigned until the retention
 cleanup.
+
+### Send to side-6
+
+When at least one upload key is pinned in `src/extension/uploadConfig.ts`, the
+download page also offers **Send to side-6**. It builds a second zip for the
+upload, with its own **Include my Bandai TCG+ token in the upload** checkbox:
+off by default, independent of the save option, and never remembered. The
+consent copy above the button explains what happens with and without the
+token. The zip is sealed into the `s6up` envelope with side-6's pinned key
+(`src/core/envelope.ts`) and posted to `<UPLOAD_ORIGIN>/v1/uploads`; a network
+error retries with the same sealed bytes. Nothing runs while the key list is
+empty: the section stays hidden, and the shipped build pins no key.
+
 Store review text, including why `scripting` is needed, is in
 [docs/store-justification.md](docs/store-justification.md).
 

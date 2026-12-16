@@ -6,7 +6,8 @@ reviewer notes. Keep it in step with `src/extension/manifest.base.json`.
 ## Single purpose
 
 Download the signed-in player's own Bandai TCG+ event history, match results
-and registered decklists to a zip file on their own computer.
+and registered decklists to a zip file on their own computer, and optionally
+send that export to side-6, the developer's service that reads it.
 
 ## `scripting` permission
 
@@ -40,20 +41,34 @@ paste credentials).
 
 ## Host permissions (optional, requested at click time)
 
-| Origin | Why |
-| --- | --- |
-| `https://www.bandai-tcg-plus.com/*` | Lets `scripting` and `tabs.query` reach the open Bandai tab to read `userToken`. |
-| `https://api.bandai-tcg-plus.com/*` | Verifies the signed-in membership number and fetches the user's events, match histories and decklists. |
+| Origin                                                                                                           | Why                                                                                                    |
+| ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `https://www.bandai-tcg-plus.com/*`                                                                              | Lets `scripting` and `tabs.query` reach the open Bandai tab to read `userToken`.                       |
+| `https://api.bandai-tcg-plus.com/*`                                                                              | Verifies the signed-in membership number and fetches the user's events, match histories and decklists. |
+| `https://upload.side-6.com/*` (placeholder; the release sets the real origin in `src/extension/uploadConfig.ts`) | Sends the export to side-6's upload service, only when the user clicks **Send to side-6**.             |
 
-They are optional so nothing is granted until the user clicks the toolbar
-button.
+They are optional so nothing is granted until the user asks: the Bandai origins
+at the toolbar click, the upload origin at the Send click. The upload origin is
+only requested when the upload is configured (an upload key is pinned).
 
 ## Data handling
 
 - Collected: the user's own Bandai TCG+ history, which includes opponents'
   player names and membership numbers as Bandai returns them.
 - Sent to: Bandai's own API only (the requests are the same ones the Bandai
-  app makes). Nothing is sent to the developer or any third party.
+  app makes), unless the user chooses **Send to side-6**. That upload is
+  optional and user-initiated: the export zip is encrypted in the page with
+  the `s6up` envelope to side-6's pinned upload key and posted to side-6's
+  upload service at the configured upload origin. The developer receives it;
+  it is not sold or shared with anyone else.
+- Authentication information: the Bandai session token is included in an
+  upload only when the user ticks the upload's own checkbox. That checkbox is
+  off by default, independent of the save option, and never remembered.
+  Without it the upload contains the history only.
+- Personal data: the uploaded zip contains the user's own and other players'
+  names and membership numbers, as described above.
+- Infrastructure: the upload service runs on Cloudflare (Workers and R2),
+  which logs IP addresses as part of serving requests.
 - Kept: the extension stores each saved run in IndexedDB under the membership
   number returned by Bandai's profile endpoint. It uses the membership number
   as the saved-run key and the profile's display name only for the signed-in
@@ -61,5 +76,24 @@ button.
   displayed account's run without needing a live Bandai session; starting or
   resuming a download re-verifies the account. Uninstalling clears all saved
   data, and retention cleanup removes runs 30 days after their last write.
+  Uploads without a token are quarantined for manual review and may be
+  deleted after 14 days; uploads with a token are used to refresh the user's
+  history.
+- Deletion: to ask for an upload to be deleted, contact
+  `privacy@side-6.com` (placeholder until release).
 - Not requested: `tabs`, `storage`, `downloads`, `cookies`, `<all_urls>`. The
   extension does not run in private windows.
+
+## Chrome Web Store Limited Use
+
+The extension uses the data it handles only for its single purpose: saving the
+user's own Bandai TCG+ history and, when the user asks, sending that export to
+side-6 to be read. Data is not sold, is not used for advertising, credit or
+lending, and is not transferred to third parties except as needed to provide
+those features (Bandai's API and side-6's upload service). This complies with
+the Chrome Web Store User Data Policy, including the Limited Use requirements.
+
+## Before release
+
+A privacy policy URL is required for the Chrome Web Store and AMO listings. It
+is not set yet, and neither is the real upload origin or the deletion contact.
