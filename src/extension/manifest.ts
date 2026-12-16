@@ -1,3 +1,4 @@
+import { UPLOAD_HOST_PERMISSION } from "./hosts";
 import baseManifest from "./manifest.base.json";
 
 export type ExtensionBrowser = "chrome" | "firefox" | "edge" | "opera" | "safari";
@@ -15,7 +16,7 @@ export interface ExtensionBackground {
 export interface GeckoSettings {
   id: string;
   strict_min_version: string;
-  data_collection_permissions: { required: string[] };
+  data_collection_permissions: { required: string[]; optional?: string[] };
 }
 
 export interface ExtensionManifest {
@@ -40,12 +41,15 @@ export interface ExtensionManifest {
  * Builds the per-browser manifest from the shared base, adding Gecko settings
  * only for Firefox.
  */
-export function buildManifest(
-  browser: ExtensionBrowser,
-  version: string,
-): ExtensionManifest {
+export function buildManifest(browser: ExtensionBrowser, version: string): ExtensionManifest {
   const manifest = structuredClone(baseManifest) as unknown as ExtensionManifest;
   manifest.version = version;
+  // The upload origin is appended from its config, so the placeholder lives in
+  // one place. It is optional and requested from the upload button's click.
+  manifest.optional_host_permissions = [
+    ...manifest.optional_host_permissions,
+    UPLOAD_HOST_PERMISSION,
+  ];
   // Firefox has no MV3 service workers; it runs background scripts as an event
   // page. Chrome, Edge, Opera and Safari use the module service worker.
   manifest.background =
@@ -57,7 +61,14 @@ export function buildManifest(
       gecko: {
         id: GECKO_EXTENSION_ID,
         strict_min_version: GECKO_MIN_VERSION,
-        data_collection_permissions: { required: ["none"] },
+        // The optional upload transmits the user's own history (names and
+        // membership numbers count as personally identifying information) and,
+        // only when the user ticks its checkbox, the Bandai session token
+        // (authentication information).
+        data_collection_permissions: {
+          required: ["none"],
+          optional: ["personallyIdentifyingInfo", "authenticationInfo"],
+        },
       },
     };
   }

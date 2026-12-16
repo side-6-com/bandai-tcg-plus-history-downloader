@@ -1,15 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { BANDAI_HOST_PERMISSIONS } from "../src/extension/hosts";
-import {
-  BACKGROUND_SCRIPT,
-  buildManifest,
-  GECKO_EXTENSION_ID,
-} from "../src/extension/manifest";
+import { BANDAI_HOST_PERMISSIONS, UPLOAD_HOST_PERMISSION } from "../src/extension/hosts";
+import { BACKGROUND_SCRIPT, buildManifest, GECKO_EXTENSION_ID } from "../src/extension/manifest";
+import { UPLOAD_ORIGIN } from "../src/extension/uploadConfig";
 
 const EXPECTED_HOSTS = [
   "https://www.bandai-tcg-plus.com/*",
   "https://api.bandai-tcg-plus.com/*",
+  `${UPLOAD_ORIGIN}/*`,
 ];
 
 describe("buildManifest", () => {
@@ -46,7 +44,10 @@ describe("buildManifest", () => {
       gecko: {
         id: GECKO_EXTENSION_ID,
         strict_min_version: "142.0",
-        data_collection_permissions: { required: ["none"] },
+        data_collection_permissions: {
+          required: ["none"],
+          optional: ["personallyIdentifyingInfo", "authenticationInfo"],
+        },
       },
     });
     expect(manifest.browser_specific_settings?.gecko.id).toBe(
@@ -54,11 +55,15 @@ describe("buildManifest", () => {
     );
   });
 
-  it("shares the host list with the runtime permission request", () => {
+  it("shares the host lists with the runtime permission requests", () => {
     const manifest = buildManifest("chrome", "1.2.3");
+    // The toolbar click asks for the Bandai origins; the upload button asks
+    // for the upload origin separately.
     expect(manifest.optional_host_permissions).toEqual([
       ...BANDAI_HOST_PERMISSIONS,
+      UPLOAD_HOST_PERMISSION,
     ]);
+    expect(UPLOAD_HOST_PERMISSION).toBe(`${UPLOAD_ORIGIN}/*`);
   });
 
   it("does not share mutable nested objects between builds", () => {
