@@ -1,11 +1,11 @@
 {
   "extName": {
-    "message": "Bandai TCG+ 历史记录下载器"
+    "message": "Bandai TCG+ 战绩下载器"
   },
   "extDescription": {
-    "message": "将你自己的 Bandai TCG+ 活动、对战结果和已登记卡组下载为 zip。不会上传任何数据。"
+    "message": "将你的 Bandai TCG+ 赛事记录、对局结果和已登记卡组下载为 zip。不会上传任何数据。"
   },
   "actionTitle": {
-    "message": "下载我的 Bandai TCG+ 记录"
+    "message": "下载我的 Bandai TCG+ 战绩"
   }
 }

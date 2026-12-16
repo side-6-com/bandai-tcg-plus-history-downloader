@@ -7,159 +7,324 @@
     <link rel="stylesheet" href="style.css" />
   </head>
   <body class="app">
-    <main>
-      <h1 data-i18n="appTitle">Bandai TCG+ history</h1>
-      <p class="intro" data-i18n="appIntro">
-        Save a copy of your Bandai TCG+ history — your events, match results and registered
-        decklists — as an archive on this computer. Nothing is uploaded anywhere.
-      </p>
-
-      <p id="account" class="account" hidden></p>
-
-      <div id="main-actions" class="actions">
-        <button id="start" type="button" data-i18n="startButton" disabled>
-          Get my history from Bandai
-        </button>
-        <button id="stop" type="button" class="secondary" data-i18n="stopButton" hidden>
-          Stop
-        </button>
-      </div>
-
-      <section id="setup" class="setup" hidden aria-labelledby="setup-title">
-        <h2 id="setup-title" data-i18n="setupTitle">Before you start</h2>
-        <p id="setup-message" aria-live="polite"></p>
-        <p class="muted" data-i18n="setupHint"></p>
-        <div class="actions">
-          <button id="open-site" type="button" data-i18n="openSite">Open Bandai TCG+</button>
-          <button id="retry" type="button" class="secondary" data-i18n="retryButton">
-            Try again
-          </button>
-        </div>
-      </section>
+    <main class="card">
+      <header class="topbar">
+        <img class="logo" src="icons/icon-128.png" alt="" width="24" height="24" />
+        <span class="brand" data-i18n="appTitle">Bandai TCG+ history</span>
+        <p id="account" class="chip" hidden>
+          <span class="dot" aria-hidden="true"></span><span id="account-text"></span>
+        </p>
+        <label class="visually-hidden" for="lang" data-i18n="languageLabel">Language</label>
+        <select id="lang" class="lang">
+          <option value="en">English</option>
+          <option value="zh-TW">繁體中文</option>
+          <option value="zh-CN">简体中文</option>
+          <option value="ja">日本語</option>
+          <option value="es">Español</option>
+          <option value="ms">Bahasa Melayu</option>
+          <option value="pt-BR">Português (Brasil)</option>
+        </select>
+      </header>
 
       <p id="banner" class="banner" role="status" hidden></p>
 
-      <section class="progress-block">
-        <!-- Static until events are being processed: never animated, so it
-             cannot suggest progress that has not happened. -->
-        <progress id="progress" max="1" value="0" data-i18n-label="progressLabel"></progress>
-        <p id="status" aria-live="polite" data-i18n="statusChecking">
-          Checking your Bandai TCG+ sign-in…
-        </p>
-        <p id="event-detail" class="event-detail"></p>
-        <p class="meta">
-          <span id="eta"></span>
-          <span id="failures"></span>
-        </p>
-        <p id="deck-count" class="muted"></p>
-      </section>
+      <!-- ============ PICK ============ -->
+      <section id="pick" class="screen" aria-labelledby="pick-title">
+        <h1 id="pick-title" data-i18n="pickTitle">Send your history to side-6</h1>
+        <p class="lede" data-i18n="pickLede"></p>
 
-      <div id="download" class="result"></div>
-
-      <details class="token-export">
-        <summary data-i18n="tokenAdvanced">
-          Advanced: Enable automatic daily updates by including my session token when I save the
-          archive (off by default)
-        </summary>
-        <div class="token-export-body">
-          <label>
-            <input id="include-token" type="checkbox" autocomplete="off" />
-            <span data-i18n="includeTokenLabel"
-              >When I save the archive, also include my Bandai TCG+ session token</span
-            >
-          </label>
-          <p id="token-status" class="token-status" role="status" hidden></p>
-          <p class="benefit" role="note" data-i18n="includeTokenBenefit"></p>
-          <p class="warning" role="note" data-i18n="includeTokenWarning"></p>
-          <p class="muted" data-i18n="includeTokenNoChanges"></p>
-          <p class="muted" data-i18n="includeTokenOptional"></p>
-          <p class="muted" data-i18n="tokenNote"></p>
-        </div>
-      </details>
-
-      <section id="upload" class="upload" hidden aria-labelledby="upload-title">
-        <h2 id="upload-title" data-i18n="uploadTitle">Send to side-6</h2>
-        <p data-i18n="uploadIntro"></p>
-        <p class="upload-consent-title" data-i18n="uploadConsentTitle"></p>
-        <ul class="upload-consent">
-          <li data-i18n="uploadConsentRefresh"></li>
-          <li data-i18n="uploadConsentPublic"></li>
-          <li data-i18n="uploadConsentReview"></li>
-          <li id="upload-consent-deletion"></li>
-        </ul>
-        <label>
-          <input id="upload-include-token" type="checkbox" autocomplete="off" />
-          <span data-i18n="uploadIncludeTokenLabel"></span>
-        </label>
-        <p class="muted" data-i18n="uploadTokenNote"></p>
-        <div class="actions">
-          <button id="upload-send" type="button" data-i18n="uploadButton" disabled>
-            Send to side-6
-          </button>
-        </div>
-        <p id="upload-status" class="upload-status" role="status" hidden></p>
-      </section>
-
-      <section id="saved" class="saved" hidden aria-labelledby="saved-title">
-        <h2 id="saved-title" data-i18n="savedTitle">Saved copy in this browser</h2>
-        <p id="saved-info"></p>
-        <div id="saved-choices">
-          <div class="saved-actions">
-            <button id="resume" type="button" data-i18n="resumeButton">Resume</button>
-            <button id="saved-zip" type="button" class="secondary" data-i18n="savedZipButton">
+        <section id="saved" class="saved" hidden aria-labelledby="saved-title">
+          <div class="saved-text">
+            <h2 id="saved-title" data-i18n="savedTitle">Saved copy in this browser</h2>
+            <p id="saved-info"></p>
+            <p class="fine" data-i18n="savedExpiry"></p>
+          </div>
+          <div id="saved-choices" class="row">
+            <button id="saved-zip" type="button" class="b bo" data-i18n="saveDisk">
               Save archive to disk
             </button>
-            <button id="delete-saved" type="button" class="danger" data-i18n="deleteSavedButton">
+            <button id="delete-saved" type="button" class="b bdo" data-i18n="deleteSaved">
               Delete saved copy
             </button>
           </div>
-          <p id="saved-zip-hint" class="muted" data-i18n="savedZipHint">
-            Check for new events continues from the saved copy and gets only new events from Bandai.
-            Save archive to disk bundles the saved copy without contacting Bandai.
-          </p>
+        </section>
+        <p id="pick-status" class="notice ok" role="status" hidden></p>
+
+        <div class="table-wrap">
+          <table class="cmp">
+            <thead>
+              <tr>
+                <td></td>
+                <th scope="col">
+                  <span class="col-title" data-i18n="colHistory">History only</span>
+                  <span class="col-sub" data-i18n="colHistorySub"></span>
+                </th>
+                <th scope="col" class="rec">
+                  <span class="col-title"
+                    ><span data-i18n="colToken">History + token</span>
+                    <span class="badge" data-i18n="recommended">Recommended</span></span
+                  >
+                  <span class="col-sub" data-i18n="colTokenSub"></span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row"><span class="rowhead"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" /><path d="M12 7v5l4 2" /></svg><span data-i18n="rowHistory"></span></span></th>
+                <td><svg class="yes" role="img" data-i18n-label="included" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg></td>
+                <td class="rec"><svg class="yes" role="img" data-i18n-label="included" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg></td>
+              </tr>
+              <tr>
+                <th scope="row"><span class="rowhead"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17" /><polyline points="16 7 22 7 22 13" /></svg><span data-i18n="rowTrends"></span></span></th>
+                <td><svg class="yes" role="img" data-i18n-label="included" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg></td>
+                <td class="rec"><svg class="yes" role="img" data-i18n-label="included" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg></td>
+              </tr>
+              <tr>
+                <th scope="row"><span class="rowhead"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg><span data-i18n="rowEncrypted"></span></span></th>
+                <td><svg class="yes" role="img" data-i18n-label="included" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg></td>
+                <td class="rec"><svg class="yes" role="img" data-i18n-label="included" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg></td>
+              </tr>
+              <tr>
+                <th scope="row"><span class="rowhead"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" /><path d="M21 3v5h-5" /><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" /><path d="M8 16H3v5" /></svg><span data-i18n="rowNewEvents"></span></span></th>
+                <td class="cell-note" data-i18n="rowNewEventsHistory"></td>
+                <td class="rec cell-strong" data-i18n="rowNewEventsToken"></td>
+              </tr>
+              <tr>
+                <th scope="row"><span class="rowhead"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><line x1="10" x2="14" y1="2" y2="2" /><line x1="12" x2="15" y1="14" y2="11" /><circle cx="12" cy="14" r="8" /></svg><span data-i18n="rowTiming"></span></span></th>
+                <td><span class="no" role="img" data-i18n-label="notIncluded">—</span></td>
+                <td class="rec"><svg class="yes" role="img" data-i18n-label="included" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg></td>
+              </tr>
+              <tr>
+                <th scope="row"><span class="rowhead"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5" /><line x1="13" x2="19" y1="19" y2="13" /><line x1="16" x2="20" y1="16" y2="20" /><line x1="19" x2="21" y1="21" y2="19" /><polyline points="14.5 6.5 18 3 21 3 21 6 17.5 9.5" /><line x1="5" x2="9" y1="14" y2="18" /><line x1="7" x2="4" y1="17" y2="20" /><line x1="3" x2="5" y1="19" y2="21" /></svg><span data-i18n="rowPairings"></span></span></th>
+                <td><span class="no" role="img" data-i18n-label="notIncluded">—</span></td>
+                <td class="rec"><svg class="yes" role="img" data-i18n-label="included" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg></td>
+              </tr>
+            </tbody>
+            <tfoot>
+              <tr>
+                <td></td>
+                <td>
+                  <button id="cta-history" type="button" class="b bo wide" data-i18n="ctaHistory">
+                    Send history only
+                  </button>
+                </td>
+                <td class="rec">
+                  <button id="cta-token" type="button" class="b bp wide" data-i18n="ctaToken">
+                    Send with token
+                  </button>
+                </td>
+              </tr>
+            </tfoot>
+          </table>
         </div>
-        <div id="confirm" class="confirm" role="alertdialog" aria-labelledby="confirm-text" hidden>
-          <p id="confirm-text"></p>
-          <div class="actions">
-            <button id="confirm-yes" type="button" class="danger"></button>
-            <button id="confirm-cancel" type="button" class="secondary" data-i18n="cancelButton">
-              Cancel
+        <div id="no-key" class="no-key" hidden>
+          <p id="send-unavailable" class="fine" data-i18n="sendNotAvailable"></p>
+        </div>
+
+        <details class="sec">
+          <summary>
+            <svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
+            <span><span data-i18n="secLine"></span> <span class="more" data-i18n="secMore"></span></span>
+          </summary>
+          <ul>
+            <li><b class="mono">ECDH P-256</b> · <span data-i18n="secKeyAgreement"></span></li>
+            <li><b class="mono">AES-256-GCM</b> · <span data-i18n="secCipher"></span></li>
+            <li><b class="mono">HTTPS</b> · <span data-i18n="secTransport"></span></li>
+          </ul>
+        </details>
+        <p id="local-line" class="fine local-line">
+          <span data-i18n="publicNote"></span>
+          <button id="local" type="button" class="b bl" data-i18n="localOnly">
+            Just save an archive to this computer
+          </button>
+        </p>
+      </section>
+
+      <!-- ============ RUN ============ -->
+      <section id="run" class="screen" hidden aria-labelledby="run-title">
+        <h1 id="run-title" data-i18n="runTitle">Getting your history</h1>
+        <p class="lede" data-i18n="keepOpen"></p>
+
+        <section id="setup" class="panel warn" hidden aria-labelledby="setup-title">
+          <h2 id="setup-title" data-i18n="setupTitle">Before you start</h2>
+          <p id="setup-message" role="status"></p>
+          <p class="fine" data-i18n="setupHint"></p>
+          <p id="setup-waiting" class="pulse strong" role="status" hidden data-i18n="waitingSignIn"></p>
+          <div class="row">
+            <button id="open-site" type="button" class="b bp" data-i18n="openSite">
+              Open Bandai TCG+
             </button>
+            <button id="retry" type="button" class="b bo" data-i18n="retryButton">Try again</button>
           </div>
+        </section>
+
+        <ol class="steps">
+          <li id="step-signin" class="step">
+            <span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg></span>
+            <span class="label" data-i18n="stepSignIn"></span>
+            <span class="meta mono"></span>
+          </li>
+          <li id="step-fetch" class="step">
+            <span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg></span>
+            <span class="label"></span>
+            <span class="meta mono"></span>
+            <div class="step-body">
+              <!-- Static until events are being processed: never animated, so it
+                   cannot suggest progress that has not happened. -->
+              <progress id="progress" max="1" value="0" data-i18n-label="progressLabel"></progress>
+              <p id="status" class="fine" aria-live="polite"></p>
+              <p id="event-detail" class="fine event-detail"></p>
+            </div>
+          </li>
+          <li id="step-encrypt" class="step">
+            <span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg></span>
+            <span class="label" data-i18n="stepEncrypt"></span>
+            <span class="meta mono"></span>
+          </li>
+          <li id="step-send" class="step">
+            <span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg></span>
+            <span class="label" data-i18n="stepSend"></span>
+            <span class="meta mono"></span>
+          </li>
+        </ol>
+
+        <section id="halt" class="panel" hidden aria-labelledby="halt-title">
+          <h2 id="halt-title"></h2>
+          <p id="halt-message" role="alert"></p>
+          <p id="halt-note" class="fine" hidden></p>
+          <div class="row">
+            <button id="resume-failed" type="button" class="b bp" data-i18n="resumeFailed" hidden></button>
+            <button id="send-now" type="button" class="b bp" data-i18n="sendNow" hidden></button>
+            <button id="retry-send" type="button" class="b bp" data-i18n="retrySend" hidden></button>
+            <button id="allow-send" type="button" class="b bp" data-i18n="allowAndSend" hidden></button>
+            <button id="send-anyway" type="button" class="b bo" data-i18n="sendAnyway" hidden></button>
+            <button id="halt-save" type="button" class="b bo" data-i18n="saveDisk"></button>
+            <button id="halt-back" type="button" class="b bg" data-i18n="backToStart"></button>
+          </div>
+        </section>
+
+        <div class="run-foot">
+          <span class="fine"><span id="eta"></span> <span id="failures"></span></span>
+          <button id="stop" type="button" class="b bo" data-i18n="stopButton">Stop</button>
         </div>
       </section>
 
-      <section id="summary" class="summary" hidden aria-labelledby="summary-title">
-        <h2 id="summary-title" data-i18n="summaryTitle">Your history at a glance</h2>
-        <ul id="summary-list"></ul>
-        <p class="muted" data-i18n="summaryNote"></p>
+      <!-- ============ DONE ============ -->
+      <section id="done" class="screen" hidden aria-labelledby="done-title">
+        <div class="done-head">
+          <span class="done-badge" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg></span>
+          <h1 id="done-title"></h1>
+        </div>
+        <p id="done-message" class="lede"></p>
+        <p id="receipt-line" class="fine" hidden>
+          <span data-i18n="receipt">Receipt</span> <span id="receipt" class="mono"></span>
+        </p>
+        <p id="done-banner" class="notice warn" role="status" hidden></p>
+
+        <section id="summary" class="summary" hidden aria-labelledby="summary-title">
+          <h2 id="summary-title" data-i18n="summaryTitle">Your history at a glance</h2>
+          <dl id="summary-list"></dl>
+          <p id="summary-extra" class="fine" hidden></p>
+          <p class="fine" data-i18n="summaryNote"></p>
+        </section>
+
+        <details id="failure-details" class="failure-details" hidden>
+          <summary data-i18n="failuresTitle">Failed requests</summary>
+          <ul id="failure-list"></ul>
+          <p id="failure-more" class="fine" hidden></p>
+        </details>
+
+        <div id="download" class="row">
+          <a id="open-side6" class="b bp" href="https://side-6.com/" target="_blank" rel="noopener noreferrer" data-i18n="openSide6" hidden>Open side-6.com</a>
+          <button id="done-save" type="button" class="b bo" data-i18n="saveDisk">Save archive to disk</button>
+          <button id="done-back" type="button" class="b bg" data-i18n="backToStart">Back to start</button>
+        </div>
+        <p id="done-status" class="fine" role="status" hidden></p>
+        <p class="fine" data-i18n="savedKept"></p>
+        <p class="fine" data-i18n="zipReadyNote"></p>
       </section>
 
-      <details id="failure-details" class="failure-details" hidden>
-        <summary data-i18n="failuresTitle">Failed requests</summary>
-        <ul id="failure-list"></ul>
-        <p id="failure-more" class="muted" hidden></p>
-      </details>
-
-      <details class="privacy">
-        <summary data-i18n="privacyTitle">What the archive contains</summary>
-        <p data-i18n="privacyIntro"></p>
-        <ul>
-          <li data-i18n="privacyAccount"></li>
-          <li data-i18n="privacyEvents"></li>
-          <li data-i18n="privacyTeam"></li>
-          <li data-i18n="privacyMatches"></li>
-          <li data-i18n="privacyOpponents"></li>
-          <li data-i18n="privacyDecks"></li>
-          <li data-i18n="privacyNot"></li>
-          <li data-i18n="privacyToken"></li>
-        </ul>
-        <p data-i18n="privacySaved"></p>
-        <p data-i18n="privacyCare"></p>
-      </details>
-      <hr />
-      <p id="version" class="token-note"></p>
+      <footer class="foot">
+        <details class="privacy">
+          <summary data-i18n="privacyTitle">What the archive contains</summary>
+          <p data-i18n="privacyIntro"></p>
+          <ul>
+            <li data-i18n="privacyAccount"></li>
+            <li data-i18n="privacyEvents"></li>
+            <li data-i18n="privacyTeam"></li>
+            <li data-i18n="privacyMatches"></li>
+            <li data-i18n="privacyOpponents"></li>
+            <li data-i18n="privacyDecks"></li>
+            <li data-i18n="privacyNot"></li>
+            <li data-i18n="privacyToken"></li>
+          </ul>
+          <p data-i18n="privacySaved"></p>
+          <p data-i18n="privacyCare"></p>
+        </details>
+        <p class="fine" data-i18n="legal"></p>
+        <p id="version" class="fine mono"></p>
+      </footer>
     </main>
+
+    <!-- ============ DIALOGS ============ -->
+    <dialog id="dlg-token" class="dlg" aria-labelledby="dlg-token-title">
+      <button type="button" class="b bg x" data-close data-i18n-label="closeButton">
+        <svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>
+      </button>
+      <h2 id="dlg-token-title" data-i18n="tokenDialogTitle">Send with your token?</h2>
+      <p class="fine-lg" data-i18n="tokenDialogDesc"></p>
+      <div class="callout warn" role="note">
+        <b data-i18n="warnTitle"></b> <span data-i18n="warnBody"></span>
+      </div>
+      <div class="callout promise">
+        <b data-i18n="promiseTitle"></b> <span data-i18n="promiseBody"></span>
+      </div>
+      <p class="fine">
+        <span data-i18n="revoke"></span> <span data-i18n="publicNote"></span>
+        <span class="deletion-note"></span>
+      </p>
+      <label class="ack">
+        <input id="ack" type="checkbox" autocomplete="off" />
+        <span data-i18n="ack"></span>
+      </label>
+      <p id="dlg-token-error" class="notice warn" role="alert" hidden></p>
+      <div class="row end">
+        <button type="button" class="b bo" data-close data-i18n="cancelButton">Cancel</button>
+        <button id="go-token" type="button" class="b bp" disabled></button>
+      </div>
+    </dialog>
+
+    <dialog id="dlg-history" class="dlg" aria-labelledby="dlg-history-title">
+      <button type="button" class="b bg x" data-close data-i18n-label="closeButton">
+        <svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>
+      </button>
+      <h2 id="dlg-history-title" data-i18n="historyDialogTitle">Send history only?</h2>
+      <p class="fine-lg" data-i18n="historyDialogDesc"></p>
+      <p class="callout plain" data-i18n="historyDialogNote"></p>
+      <p class="fine">
+        <span data-i18n="publicNote"></span> <span class="deletion-note"></span>
+      </p>
+      <p id="dlg-history-error" class="notice warn" role="alert" hidden></p>
+      <div class="row end">
+        <button id="switch-token" type="button" class="b bl push" data-i18n="switchToken">
+          Add token instead
+        </button>
+        <button type="button" class="b bo" data-close data-i18n="cancelButton">Cancel</button>
+        <button id="go-history" type="button" class="b bp"></button>
+      </div>
+    </dialog>
+
+    <dialog id="dlg-delete" class="dlg" role="alertdialog" aria-labelledby="dlg-delete-title" aria-describedby="dlg-delete-desc">
+      <h2 id="dlg-delete-title" data-i18n="deleteDialogTitle">Delete the saved copy?</h2>
+      <p id="dlg-delete-desc" class="fine-lg" data-i18n="deleteDialogDesc"></p>
+      <div class="row end">
+        <button type="button" class="b bo" data-close data-i18n="cancelButton">Cancel</button>
+        <button id="confirm-delete" type="button" class="b bd" data-i18n="deleteSaved">
+          Delete saved copy
+        </button>
+      </div>
+    </dialog>
+
     <script type="module" src="extension/app.js"></script>
   </body>
 </html>

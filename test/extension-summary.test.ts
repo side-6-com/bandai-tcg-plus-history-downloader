@@ -105,7 +105,7 @@ describe("summarizeHistory", () => {
 });
 
 import { createTranslator, LOCALES } from "../src/extension/i18n";
-import { summaryLines } from "../src/extension/summaryView";
+import { summaryView } from "../src/extension/summaryView";
 
 // The catalogs live in JSON; tests read them directly, like the pages do.
 const catalogDir = join(import.meta.dirname, "../src/extension/i18n/locales");
@@ -113,37 +113,56 @@ const catalogFor = (locale: string) =>
   JSON.parse(readFileSync(join(catalogDir, `${locale}.json`), "utf8"));
 const EN = catalogFor("en");
 
-describe("summaryLines", () => {
-  it("renders every line in every locale without leftover placeholders", async () => {
+const cell = (view: ReturnType<typeof summaryView>, label: string) =>
+  view.stats.find((stat) => stat.label === label);
+
+describe("summaryView", () => {
+  it("renders every cell in every locale without leftover placeholders", async () => {
     const summary = summarizeHistory(await downloadFixtures())!;
     for (const locale of LOCALES) {
-      const lines = summaryLines(summary, createTranslator(catalogFor(locale), EN), locale);
-      expect(lines.length).toBeGreaterThanOrEqual(5);
-      for (const line of lines) expect(line, locale).not.toMatch(/\{\w+\}/);
+      const view = summaryView(summary, createTranslator(catalogFor(locale), EN), locale);
+      expect(view.stats.length).toBeGreaterThanOrEqual(4);
+      for (const stat of view.stats) {
+        for (const text of [stat.label, stat.value, stat.sub]) {
+          expect(text, locale).not.toMatch(/\{\w+\}/);
+          // A key name instead of text means the catalog lacks it.
+          expect(text, locale).not.toMatch(/^stat[A-Z]/);
+        }
+      }
     }
   });
 
   it("states the headline figures in English", async () => {
     const summary = summarizeHistory(await downloadFixtures())!;
-    const lines = summaryLines(summary, createTranslator(EN));
-    expect(lines[0]).toBe("Events attended: 4 (2 with match results)");
-    expect(lines.some((l) => l.startsWith("Match record: 5-1-1 — 71.4% win rate (7 matches)"))).toBe(true);
-    expect(lines.some((l) => l === "1st place finishes: 1")).toBe(true);
+    const view = summaryView(summary, createTranslator(EN));
+    expect(view.stats[0]).toEqual({
+      label: "Events attended",
+      value: "4",
+      sub: "2 with match results",
+    });
+    expect(cell(view, "Match record")).toEqual({
+      label: "Match record",
+      value: "5-1-1",
+      sub: "71.4% win rate",
+    });
+    expect(cell(view, "1st place finishes")?.value).toBe("1");
+    expect(cell(view, "Event dates")?.value).toBe("Jan 2026 – Feb 2026");
   });
 
   it("says so when there is nothing to summarize", () => {
     const empty = summarizeHistory(new Map([["manifest.json", JSON.stringify({ events: [] })]]))!;
-    expect(summaryLines(empty, createTranslator(EN))).toEqual([
-      "Events attended: 0 (0 with match results)",
-      "No completed matches to summarize yet.",
+    const view = summaryView(empty, createTranslator(EN));
+    expect(view.stats).toEqual([
+      { label: "Events attended", value: "0", sub: "0 with match results" },
     ]);
+    expect(view.notes).toEqual(["No completed matches to summarize yet."]);
   });
 });
 
-describe("summaryLines game record", () => {
+describe("summaryView game record", () => {
   it("is left out when it equals the match record", () => {
     const record = { wins: 238, losses: 142, draws: 0, total: 380, winRate: 62.63 };
-    const lines = summaryLines(
+    const view = summaryView(
       {
         eventsDownloaded: 141,
         eventsWithMatches: 109,
@@ -157,9 +176,14 @@ describe("summaryLines game record", () => {
       },
       createTranslator(EN),
     );
-    expect(lines.some((l) => l.startsWith("Game record"))).toBe(false);
-    expect(lines.some((l) => l.startsWith("Match record: 238-142"))).toBe(true);
-    expect(lines).toContain("Best finish: 1 of 24 players");
+    expect(cell(view, "Game record")).toBeUndefined();
+    expect(cell(view, "Match record")?.value).toBe("238-142");
+    expect(cell(view, "Best finish")).toEqual({
+      label: "Best finish",
+      value: "#1",
+      sub: "of 24 players",
+    });
+    expect(cell(view, "Top 25% finishes")?.sub).toBe("of 109 events");
   });
 });
 
@@ -170,6 +194,10 @@ describe("best finish", () => {
     expect(summary.bestFinish?.rank).toBe(summary.finishes.bestRank);
 
     const none = { ...summary, bestFinish: { rank: 3, participants: null } };
-    expect(summaryLines(none, createTranslator(EN))).toContain("Best finish: 3");
+    expect(cell(summaryView(none, createTranslator(EN)), "Best finish")).toEqual({
+      label: "Best finish",
+      value: "#3",
+      sub: "",
+    });
   });
 });

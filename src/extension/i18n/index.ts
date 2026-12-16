@@ -12,7 +12,7 @@ export type MessageKey = keyof typeof en;
 export type MessageValues = Record<string, string | number>;
 export type Translate = (key: MessageKey, values?: MessageValues) => string;
 
-export const LOCALES = ["en", "zh-TW", "zh-CN", "ja", "ms", "es"] as const;
+export const LOCALES = ["en", "zh-TW", "zh-CN", "ja", "ms", "es", "pt-BR"] as const;
 export type Locale = (typeof LOCALES)[number];
 
 /**
@@ -35,9 +35,18 @@ export function resolveLocale(languages: readonly string[]): Locale {
     if (language === "ja") return "ja";
     if (language === "ms") return "ms";
     if (language === "es") return "es";
+    if (language === "pt") return "pt-BR";
     if (language === "en") return "en";
   }
   return "en";
+}
+
+/**
+ * A locale the player picked earlier, read back from storage. Only an exact
+ * supported code is accepted; anything else means "no choice stored".
+ */
+export function parseStoredLocale(value: string | null | undefined): Locale | null {
+  return (LOCALES as readonly string[]).includes(value ?? "") ? (value as Locale) : null;
 }
 
 /** Fills `{name}` placeholders; unknown placeholders are left visible. */

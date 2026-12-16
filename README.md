@@ -81,23 +81,27 @@ JSON and are fetched at runtime.
   Safari ZIP contains the WebExtension files for packaging. App Store
   distribution requires Apple signing and submission.
 
-### Opt-in token sharing
+### Choosing what to send
 
-The download page has a checkbox, **Include my Bandai TCG+ session token in the
-zip**. It is off by default and only adds `bandai-tcg-plus-token.json` beside the
-manifest (see [docs/output-format.md](docs/output-format.md)).
+The extension page opens on a comparison of two ways to send the history to
+side-6, plus a link to only save an archive on this computer:
 
-> **Warning.** The session token is equivalent to handing over your Bandai TCG+
-> login and password. Anyone who has it can act as you: sign up for events,
-> cancel your entries, read or change your account data. Only include it when
-> you are giving the zip to someone you trust completely.
+- **History only** sends a one-time snapshot. To update it, send again.
+- **History + token** (recommended, never preselected) also sends the Bandai
+  TCG+ session token, so side-6 can add new events every day, time each match
+  and round, and rebuild whole-tournament pairings. Its dialog shows the
+  warning next to side-6's promise and needs an explicit acknowledgement for
+  that send; the acknowledgement is never remembered.
 
-Including it is what allows an unattended update run: side-6 can refresh new
-events and match histories without asking you to download a zip each time, and
-a future, more granular match analysis (for example, how long your games take)
-may build on the same history. A one-off export does not need the token. The
-token is still never stored in the extension's IndexedDB, never written to
-`manifest.json`, and every downloaded response is still checked for it.
+> **Warning.** The session token is equivalent to your Bandai TCG+ login.
+> Anyone who has it can act as you: register for or cancel events, or change
+> your account. Signing out of Bandai TCG+ in the browser invalidates it.
+
+The token goes only into the encrypted upload, as `bandai-tcg-plus-token.json`
+(see [docs/output-format.md](docs/output-format.md)). An archive saved to disk
+never contains it. The token is never stored in the extension's IndexedDB,
+never written to `manifest.json`, and every downloaded response is checked for
+it.
 
 Click the toolbar button. The extension requests access to exactly two Bandai
 origins:
@@ -132,8 +136,8 @@ The token is read with `scripting.executeScript` in the tab's isolated world
 (never the main world) and is held in a local variable for one run. It is not
 stored or logged. Every downloaded file is checked for the token first; if it
 ever appears, the export is blocked. The only place the token can be written is
-the opt-in `bandai-tcg-plus-token.json`, added after that check when the user ticks the
-checkbox. The extension page's own `fetch` talks to the API directly with no
+`bandai-tcg-plus-token.json` inside an upload the user sent with **History +
+token**, added after that check. The extension page's own `fetch` talks to the API directly with no
 custom `User-Agent`.
 
 The resulting zip is personal data: it includes opponents' names and membership
@@ -148,30 +152,31 @@ uses only the membership number (as the key) and display name from the profile
 response. The download page shows the signed-in player's name and membership
 number, loads the account from the most recently
 used Bandai tab and rechecks it on focus. Starting or resuming a download
-re-verifies the current account. Exporting or deleting the saved copy uses the
-account already shown, so both work after the Bandai tab is closed; a tab is
-read only when the token option is ticked. A renewed session for the same
+re-verifies the current account. Saving the saved copy to disk or deleting it uses
+the account already shown, so both work after the Bandai tab is closed. A renewed session for the same
 membership number can resume its saved run. **Delete saved copy** clears the
-displayed account's run after an inline confirmation. Uninstalling removes all
+displayed account's run after a confirmation dialog. Uninstalling removes all
 saved data, and opening the download page purges runs with no writes in the last
 30 days. Runs from versions before 0.3.0 stay unassigned until the retention
 cleanup.
 
 ### Send to side-6
 
-When at least one upload key is pinned in `src/extension/uploadConfig.ts`, the
-download page also offers **Send to side-6**. It builds a second zip for the
-upload, with its own **Include my Bandai TCG+ token in the upload** checkbox:
-off by default, independent of the save option, and never remembered. The
-consent copy above the button explains what happens with and without the
-token. The zip is sealed into the `s6up` envelope with side-6's pinned key
+The two send options work only when at least one upload key is pinned in
+`src/extension/uploadConfig.ts`; until then the comparison is shown with both
+send buttons disabled and a note, and only **Just save an archive to this
+computer** runs. The send dialog's button asks for the upload origin first,
+then downloads, then encrypts and sends without another click. A download that
+fails or finishes with failed requests is never sent on its own: the page
+stops and offers to resume, **Send anyway**, or save to disk, and a resumed
+run waits for **Send to side-6**. A retry after a failed send posts the exact
+bytes of the first attempt. The zip is sealed into the `s6up` envelope with side-6's pinned key
 (`src/core/envelope.ts`) and posted to `<UPLOAD_ORIGIN>/v1/uploads`; a network
 error retries once with the same sealed bytes. If the response is lost, the
 extension can show the matching receipt UUID even when it cannot confirm
 delivery. The request and receipt read each have a 30-second limit. On Firefox,
-Send asks for optional personal data permission and also requests authentication
-data permission when the token checkbox is ticked. The Send section stays
-hidden until the release pins an upload key.
+sending asks for optional personal data permission and also requests
+authentication data permission for **History + token**.
 
 Store review text, including why `scripting` is needed, is in
 [docs/store-justification.md](docs/store-justification.md).
@@ -185,7 +190,7 @@ contact details or example data.
 
 The download page and the extension's name use the browser's language:
 English, 繁體中文 (`zh-TW`), 简体中文 (`zh-CN`), 日本語 (`ja`), Bahasa Melayu (`ms`)
-and Español (`es`). Any other language falls back to English. The translations are
+Español (`es`) and Português do Brasil (`pt-BR`; other Portuguese also maps here). Any other language falls back to English. The translations are
 first drafts and need review by native speakers before a store release.
 
 - UI strings: `src/extension/i18n/locales/<locale>.json`, flat `key: text` with

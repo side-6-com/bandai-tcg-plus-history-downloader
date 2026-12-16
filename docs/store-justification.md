@@ -50,7 +50,7 @@ paste credentials).
 They are optional so nothing is granted until the user asks: the Bandai origins
 at the toolbar click, the upload origin at the Send click. On Firefox, the
 Send click also requests the optional personallyIdentifyingInfo data grant,
-and requests authenticationInfo only when the upload token checkbox is ticked.
+and requests authenticationInfo only when the user chooses **History + token**.
 The grant is checked again before posting to honor revocation. The upload origin is
 only requested when the upload is configured (an upload key is pinned).
 
@@ -65,9 +65,10 @@ only requested when the upload is configured (an upload key is pinned).
   upload service at the configured upload origin. The developer receives it;
   it is not sold or shared with anyone else.
 - Authentication information: the Bandai session token is included in an
-  upload only when the user ticks the upload's own checkbox. That checkbox is
-  off by default, independent of the save option, and never remembered.
-  Without it the upload contains the history only.
+  upload only when the user chooses **History + token** and ticks that
+  dialog's acknowledgement. Neither is preselected or remembered. With
+  **History only** the upload contains the history only, and an archive saved
+  to disk never contains the token.
 - Personal data: the uploaded zip contains the user's own and other players'
   names and membership numbers, as described above.
 - Infrastructure: the upload service runs on Cloudflare (Workers and R2),
@@ -79,9 +80,9 @@ only requested when the upload is configured (an upload key is pinned).
   displayed account's run without needing a live Bandai session; starting or
   resuming a download re-verifies the account. Uninstalling clears all saved
   data, and retention cleanup removes runs 30 days after their last write.
-  Uploads without a token are quarantined for manual review and may be
-  deleted after 14 days; uploads with a token are used to refresh the user's
-  history.
+  Uploads without a token are a one-time snapshot and take a while to appear
+  on side-6; uploads with a token are used to refresh the user's history.
+  Imported history is shown publicly on side-6.
 - Deletion: to ask for an upload to be deleted, contact
   `privacy@side-6.com` (placeholder until release).
 - Not requested: `tabs`, `storage`, `downloads`, `cookies`, `<all_urls>`. The

@@ -28,8 +28,8 @@ The extension can add one file the CLI never writes:
 <membership>/bandai-tcg-history-<yyyy-mm-dd>/bandai-tcg-plus-token.json
 ```
 
-It is written only when the user ticks **Include my Bandai TCG+ session token
-in the zip**:
+It is written only into an upload the user sends with **History + token**; an
+archive saved to disk never contains it:
 
 ```json
 {

@@ -37,8 +37,13 @@ const staticFiles = [
   "app.html",
   "style.css",
   "icons/icon-128.png",
-  ...["en", "es", "ja", "ms", "zh_CN", "zh_TW"].map((locale) => `_locales/${locale}/messages.json`),
-  ...["en", "es", "ja", "ms", "zh-CN", "zh-TW"].map(
+  "fonts/ibm-plex-sans.woff2",
+  "fonts/dm-mono-400.woff2",
+  "fonts/dm-mono-500.woff2",
+  "fonts/OFL-IBMPlexSans.txt",
+  "fonts/OFL-DMMono.txt",
+  ...["en", "es", "ja", "ms", "pt_BR", "zh_CN", "zh_TW"].map((locale) => `_locales/${locale}/messages.json`),
+  ...["en", "es", "ja", "ms", "pt-BR", "zh-CN", "zh-TW"].map(
     (locale) => `i18n/locales/${locale}.json`,
   ),
 ];

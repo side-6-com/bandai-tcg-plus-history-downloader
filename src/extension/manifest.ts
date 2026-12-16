@@ -63,7 +63,7 @@ export function buildManifest(browser: ExtensionBrowser, version: string): Exten
         strict_min_version: GECKO_MIN_VERSION,
         // The optional upload transmits the user's own history (names and
         // membership numbers count as personally identifying information) and,
-        // only when the user ticks its checkbox, the Bandai session token
+        // only when the user chooses "History + token", the Bandai session token
         // (authentication information).
         data_collection_permissions: {
           required: ["none"],

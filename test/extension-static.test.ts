@@ -18,7 +18,7 @@ async function textFiles(root: string, prefix = ""): Promise<string[]> {
     const path = prefix ? `${prefix}/${entry.name}` : entry.name;
     if (entry.isDirectory()) {
       paths.push(...(await textFiles(root, path)));
-    } else if (!entry.name.endsWith(".png")) {
+    } else if (!/\.(png|woff2)$/.test(entry.name)) {
       paths.push(path);
     }
   }
@@ -47,12 +47,18 @@ describe("extension source rules", () => {
     expect(new Set(ids).size).toBe(ids.length);
 
     for (const id of [
-      "main-actions",
       "account",
+      "pick",
+      "run",
+      "done",
       "setup",
       "saved",
       "saved-choices",
-      "confirm",
+      "dlg-token",
+      "dlg-history",
+      "dlg-delete",
+      "ack",
+      "halt",
       "progress",
       "download",
       "summary",
@@ -60,5 +66,17 @@ describe("extension source rules", () => {
     ]) {
       expect(ids, id).toContain(id);
     }
+  });
+
+  it("loads nothing from the network: fonts and styles ship with the extension", async () => {
+    const css = await readFile(join(extensionRoot, "style.css"), "utf8");
+    expect(css).not.toMatch(/https?:|@import/);
+    const html = await readFile(join(extensionRoot, "app.html"), "utf8");
+    // Resources the page loads (src, stylesheet links) are all packaged files.
+    // The side-6.com link is navigation the player clicks, not a load.
+    expect([...html.matchAll(/\bsrc="([^"]+)"/g)].map((m) => m[1])).not.toContainEqual(
+      expect.stringMatching(/^(https?:)?\/\//),
+    );
+    expect(html).not.toMatch(/<link[^>]+href="(https?:)?\/\//);
   });
 });

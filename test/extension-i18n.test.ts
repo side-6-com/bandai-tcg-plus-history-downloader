@@ -3,7 +3,13 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { LOCALES, createTranslator, fillPlaceholders, resolveLocale } from "../src/extension/i18n";
+import {
+  LOCALES,
+  createTranslator,
+  fillPlaceholders,
+  parseStoredLocale,
+  resolveLocale,
+} from "../src/extension/i18n";
 
 const root = join(import.meta.dirname, "..", "src", "extension");
 
@@ -20,7 +26,7 @@ function placeholders(text: string): string[] {
 
 describe("locale catalogs", () => {
   it("covers every supported locale", () => {
-    expect([...LOCALES].sort()).toEqual(["en", "es", "ja", "ms", "zh-CN", "zh-TW"]);
+    expect([...LOCALES].sort()).toEqual(["en", "es", "ja", "ms", "pt-BR", "zh-CN", "zh-TW"]);
   });
 
   for (const locale of LOCALES) {
@@ -44,7 +50,7 @@ describe("locale catalogs", () => {
   });
 
   it("every key used via t() in the code exists", () => {
-    for (const file of ["app.ts", "background.ts", "progress.ts"]) {
+    for (const file of ["app.ts", "background.ts", "progress.ts", "summaryView.ts"]) {
       const code = readFileSync(join(root, file), "utf8");
       for (const match of code.matchAll(/\bt\("(\w+)"/g)) {
         expect(EN, `${file}: ${match[1]}`).toHaveProperty(match[1]);
@@ -76,7 +82,7 @@ describe("locale catalogs", () => {
 describe("_locales for the manifest", () => {
   it("has a complete messages.json for every locale, with en as default", () => {
     const dirs = readdirSync(join(root, "_locales")).sort();
-    expect(dirs).toEqual(["en", "es", "ja", "ms", "zh_CN", "zh_TW"]);
+    expect(dirs).toEqual(["en", "es", "ja", "ms", "pt_BR", "zh_CN", "zh_TW"]);
     for (const dir of dirs) {
       const messages = JSON.parse(
         readFileSync(join(root, "_locales", dir, "messages.json"), "utf8"),
@@ -91,6 +97,16 @@ describe("_locales for the manifest", () => {
   });
 });
 
+describe("parseStoredLocale", () => {
+  it("accepts only an exact supported code", () => {
+    expect(parseStoredLocale("zh-TW")).toBe("zh-TW");
+    expect(parseStoredLocale("ja")).toBe("ja");
+    for (const bad of [null, undefined, "", "zh-tw", "fr", "../en", "en.json", "ja?x=1"]) {
+      expect(parseStoredLocale(bad), String(bad)).toBeNull();
+    }
+  });
+});
+
 describe("resolveLocale", () => {
   it("maps browser languages to supported locales", () => {
     expect(resolveLocale(["zh-TW"])).toBe("zh-TW");
@@ -101,6 +117,8 @@ describe("resolveLocale", () => {
     expect(resolveLocale(["zh-Hans"])).toBe("zh-CN");
     expect(resolveLocale(["ja-JP"])).toBe("ja");
     expect(resolveLocale(["ms-MY"])).toBe("ms");
+    expect(resolveLocale(["pt-BR"])).toBe("pt-BR");
+    expect(resolveLocale(["pt-PT"])).toBe("pt-BR");
     expect(resolveLocale(["es-MX", "en"])).toBe("es");
     expect(resolveLocale(["fr-FR", "es"])).toBe("es");
     expect(resolveLocale(["fr-FR"])).toBe("en");
