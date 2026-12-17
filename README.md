@@ -190,6 +190,14 @@ strips the source spec's captured examples, and
 `test/fixtures-no-real-data.test.ts` fails on real-looking membership numbers,
 contact details or example data.
 
+## Verifying releases
+
+Nothing here has to be taken on faith. Every release archive is reproducible
+from its source tag, carries a SHA-256 checksum and a signed build provenance
+attestation, and the compiled JavaScript is published on the `audit/dist`
+branch for reading and diffing. The full walkthrough is in
+[docs/verifying-releases.md](docs/verifying-releases.md).
+
 ## Languages
 
 The download page and the extension's name use the browser's language:
