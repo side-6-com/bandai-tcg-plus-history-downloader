@@ -3,15 +3,59 @@
 [![Release](https://github.com/side-6-com/bandai-tcg-plus-history-downloader/actions/workflows/release.yml/badge.svg)](https://github.com/side-6-com/bandai-tcg-plus-history-downloader/actions/workflows/release.yml)
 [![CI](https://github.com/side-6-com/bandai-tcg-plus-history-downloader/actions/workflows/ci.yml/badge.svg)](https://github.com/side-6-com/bandai-tcg-plus-history-downloader/actions/workflows/ci.yml)
 
-<details>
-<summary>Read this in other languages</summary>
+## Overview
 
-- **繁體中文** · Bandai TCG+ 戰績下載器: 將你的 Bandai TCG+ 賽事紀錄、對局結果與已登錄牌組下載成 zip。不會上傳任何資料。
-- **简体中文** · Bandai TCG+ 战绩下载器: 将你的 Bandai TCG+ 赛事记录、对局结果和已登记卡组下载为 zip。不会上传任何数据。
-- **日本語** · Bandai TCG+ 履歴ダウンローダー: Bandai TCG+ のイベント履歴、対戦結果、登録済みデッキリストを ZIP 形式でダウンロードします。アップロードはしません。
-- **Bahasa Melayu** · Pemuat Turun Sejarah Bandai TCG+: Muat turun sejarah acara, keputusan perlawanan dan senarai dek berdaftar anda di Bandai TCG+ sebagai ZIP. Tiada apa-apa dimuat naik.
-- **Español** · Descargador de historial de Bandai TCG+: Descarga en ZIP tu historial de eventos, resultados de enfrentamientos y listas de mazo registradas en Bandai TCG+. No se sube nada.
-- **Português (Brasil)** · Downloader de histórico do Bandai TCG+: Baixe em um ZIP seu histórico de eventos, resultados de partidas e decklists registradas no Bandai TCG+. Nada é enviado.
+Bandai TCG+ History Downloader is a browser extension that downloads your own
+Bandai TCG+ event history, match results and registered decklists into a local
+ZIP file, in the layout documented in
+[docs/output-format.md](docs/output-format.md). It reads your session from an
+already signed-in Bandai TCG+ tab and never stores the token. Nothing leaves
+your computer by default: sending the export (and optionally the token) to
+[side-6](https://side-6.com) happens only when you choose it, after an explicit
+consent dialog. Builds for Chrome, Firefox 142+, Edge, Opera and Safari 17.4+
+come from the same source, and every release can be verified: reproducible
+archives with SHA-256 checksums, signed build provenance, and the compiled
+JavaScript published for auditing.
+
+<details>
+<summary>繁體中文</summary>
+
+Bandai TCG+ History Downloader 是一款瀏覽器擴充功能，能將你自己的 Bandai TCG+ 賽事紀錄、對局結果與已登錄牌組下載成本機的 ZIP 檔案，格式依據 docs/output-format.md。它會從已登入的 Bandai TCG+ 分頁讀取你的工作階段，且從不儲存 token。預設情況下任何資料都不會離開你的電腦：只有在你主動選擇、並於明確的同意對話框確認後，才會將匯出內容(以及可選的 token)傳送到 side-6。Chrome、Firefox 142+、Edge、Opera 與 Safari 17.4+ 的版本都來自同一份原始碼，且每個版本都可驗證：可重現的壓縮檔與 SHA-256 校驗碼、簽署的建置來源證明，以及公開供稽核的編譯後 JavaScript。
+
+</details>
+
+<details>
+<summary>简体中文</summary>
+
+Bandai TCG+ History Downloader 是一款浏览器扩展，可将你自己的 Bandai TCG+ 赛事记录、对局结果和已登记卡组下载为本机的 ZIP 文件，格式依据 docs/output-format.md。它会从已登录的 Bandai TCG+ 标签页读取你的会话，且从不存储 token。默认情况下任何数据都不会离开你的电脑：只有在你主动选择、并在明确的同意对话框确认后，才会将导出内容(以及可选的 token)发送到 side-6。Chrome、Firefox 142+、Edge、Opera 和 Safari 17.4+ 的构建都来自同一份源代码，且每个版本都可验证：可复现的压缩包与 SHA-256 校验和、签名的构建来源证明，以及公开供审计的编译后 JavaScript。
+
+</details>
+
+<details>
+<summary>日本語</summary>
+
+Bandai TCG+ History Downloader は、Bandai TCG+ の自分のイベント履歴、対戦結果、登録済みデッキリストをローカルの ZIP ファイルにダウンロードするブラウザ拡張機能です。出力形式は docs/output-format.md に記載されています。既にサインイン済みの Bandai TCG+ タブからセッションを読み取り、トークンを保存することはありません。既定では何も外部に送信されません。side-6 へのエクスポート(および任意でトークン)の送信は、明示的な同意ダイアログの後、あなたが選択した場合にのみ行われます。Chrome、Firefox 142 以降、Edge、Opera、Safari 17.4 以降向けのビルドは同じソースから生成され、すべてのリリースは検証できます: SHA-256 チェックサム付きの再現可能なアーカイブ、署名されたビルド来歴、監査用に公開されたコンパイル済み JavaScript。
+
+</details>
+
+<details>
+<summary>Bahasa Melayu</summary>
+
+Bandai TCG+ History Downloader ialah sambungan pelayar yang memuat turun sejarah acara, keputusan perlawanan dan senarai dek berdaftar Bandai TCG+ anda sendiri ke fail ZIP setempat, mengikut format yang didokumenkan dalam docs/output-format.md. Ia membaca sesi anda daripada tab Bandai TCG+ yang sudah log masuk dan tidak pernah menyimpan token. Secara lalai tiada apa-apa meninggalkan komputer anda: penghantaran eksport (dan pilihan token) ke side-6 hanya berlaku apabila anda memilihnya, selepas dialog persetujuan yang jelas. Binaan untuk Chrome, Firefox 142+, Edge, Opera dan Safari 17.4+ datang daripada sumber yang sama, dan setiap keluaran boleh disahkan: arkib boleh dihasilkan semula dengan checksum SHA-256, provenance binaan bertandatangan, dan JavaScript yang dikompil diterbitkan untuk audit.
+
+</details>
+
+<details>
+<summary>Español</summary>
+
+Bandai TCG+ History Downloader es una extensión de navegador que descarga tu propio historial de eventos, resultados de enfrentamientos y listas de mazo registradas de Bandai TCG+ en un archivo ZIP local, con el formato documentado en docs/output-format.md. Lee tu sesión desde una pestaña de Bandai TCG+ ya iniciada y nunca almacena el token. Por defecto nada sale de tu computadora: el envío de la exportación (y opcionalmente del token) a side-6 solo ocurre cuando lo eliges, tras un diálogo de consentimiento explícito. Las compilaciones para Chrome, Firefox 142+, Edge, Opera y Safari 17.4+ provienen del mismo código fuente, y cada versión se puede verificar: archivos reproducibles con sumas SHA-256, procedencia de compilación firmada y el JavaScript compilado publicado para auditoría.
+
+</details>
+
+<details>
+<summary>Português (Brasil)</summary>
+
+O Bandai TCG+ History Downloader é uma extensão de navegador que baixa o seu próprio histórico de eventos, resultados de partidas e decklists registradas do Bandai TCG+ em um arquivo ZIP local, no formato documentado em docs/output-format.md. Ela lê a sua sessão de uma aba do Bandai TCG+ já conectada e nunca armazena o token. Por padrão, nada sai do seu computador: o envio da exportação (e opcionalmente do token) para o side-6 só acontece quando você escolhe, após um diálogo de consentimento explícito. As compilações para Chrome, Firefox 142+, Edge, Opera e Safari 17.4+ vêm do mesmo código-fonte, e cada versão pode ser verificada: arquivos reproduzíveis com somas SHA-256, proveniência de compilação assinada e o JavaScript compilado publicado para auditoria.
 
 </details>
 
