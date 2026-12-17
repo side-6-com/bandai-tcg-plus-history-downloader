@@ -9,6 +9,7 @@
 // the unit-tested builder in src/extension/manifest.ts, bundled on the fly so
 // this script and the tests share one implementation.
 
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { copyFile, lstat, mkdir, readFile, readdir, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { execFile } from "node:child_process";
@@ -19,6 +20,11 @@ import { promisify } from "node:util";
 import { build } from "esbuild";
 import { zipSync } from "fflate";
 import ts from "typescript";
+
+// ZIP entry timestamps are written in local time. Pin the timezone so the
+// same commit produces byte-identical archives on every machine, and pair it
+// with the fixed entry mtime below so SHA-256 checksums are stable.
+process.env.TZ = "UTC";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..");
@@ -64,11 +70,12 @@ async function buildProvenance() {
       throw new Error("the extension must be built from its own Git checkout");
     }
     const sha = await git(["rev-parse", "--verify", "HEAD^{commit}"]);
-    const [date, trackedChanges] = await Promise.all([
+    const [date, epoch, trackedChanges] = await Promise.all([
       git(["show", "-s", "--format=%cs", sha]),
+      git(["show", "-s", "--format=%ct", sha]),
       git(["status", "--porcelain", "--untracked-files=no"]),
     ]);
-    return { sha, date, dirty: trackedChanges.length > 0 };
+    return { sha, date, epoch: Number(epoch), dirty: trackedChanges.length > 0 };
   } catch (error) {
     throw new Error(`Cannot stamp extension build with a Git commit: ${error.message}`);
   }
@@ -228,12 +235,12 @@ async function walk(directory, prefix = "") {
   return paths.sort();
 }
 
-async function zipDirectory(directory, outFile) {
+async function zipDirectory(directory, outFile, mtime) {
   const paths = {};
   for (const path of await walk(directory)) {
     paths[path] = new Uint8Array(await readFile(join(directory, path)));
   }
-  const zipped = zipSync(paths, { level: 9 });
+  const zipped = zipSync(paths, { level: 9, mtime });
   await writeFile(outFile, zipped);
   return zipped.length;
 }
@@ -260,10 +267,11 @@ async function buildBrowser(browser, version, buildManifest, provenance) {
   await rewriteAndCheckImports(outDir);
 
   // Build provenance for the pages' version line, fetched at runtime like the
-  // locale catalogs.
+  // locale catalogs. The commit epoch only feeds the ZIP timestamps.
+  const { epoch, ...buildInfo } = provenance;
   await writeFile(
     join(outDir, "extension", "build-info.json"),
-    `${JSON.stringify(provenance, null, 2)}\n`,
+    `${JSON.stringify(buildInfo, null, 2)}\n`,
   );
 
   const assetRoot = await realpath(sourceDir);
@@ -282,7 +290,7 @@ async function buildBrowser(browser, version, buildManifest, provenance) {
 
   const dirty = provenance.dirty ? "+dirty" : "";
   const zipName = `bandai-tcg-history-${browser}-${version}-${provenance.sha}${dirty}.zip`;
-  const bytes = await zipDirectory(outDir, join(artifactsDir, zipName));
+  const bytes = await zipDirectory(outDir, join(artifactsDir, zipName), epoch * 1000);
 
   // Unversioned "latest" link, replaced on every build.
   const latest = `bandai-tcg-history-${browser}.zip`;
@@ -298,12 +306,24 @@ async function main() {
   const buildManifest = await loadManifestBuilder();
   await mkdir(artifactsDir, { recursive: true });
 
+  const results = [];
   for (const browser of Object.keys(browserTargets)) {
     const result = await buildBrowser(browser, pkg.version, buildManifest, provenance);
+    results.push(result);
     console.log(
       `${browser}: ${result.outDir} (${result.files} files) → web-artifacts/${result.zipName} → web-artifacts/${result.latest} (${result.bytes} bytes)`,
     );
   }
+
+  // One checksum file next to the archives: `sha256sum -c SHA256SUMS`.
+  const lines = [];
+  for (const result of results.sort((a, b) => a.zipName.localeCompare(b.zipName))) {
+    const digest = createHash("sha256")
+      .update(await readFile(join(artifactsDir, result.zipName)))
+      .digest("hex");
+    lines.push(`${digest}  ${result.zipName}`);
+  }
+  await writeFile(join(artifactsDir, "SHA256SUMS"), `${lines.join("\n")}\n`);
 }
 
 main().catch((error) => {

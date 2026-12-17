@@ -46,6 +46,12 @@ the first 12 SHA characters. Both append `+dirty` to the SHA when tracked files
 have changed. The unversioned `web-artifacts/bandai-tcg-history-<browser>.zip`
 symlink points to the latest build.
 
+Every build also writes `web-artifacts/SHA256SUMS`; from that directory,
+`sha256sum -c SHA256SUMS` verifies the archives. For a clean checkout the
+archives are byte-for-byte reproducible: ZIP entry timestamps are pinned to the
+commit date and the build runs in UTC, so a release can be rebuilt anywhere and
+its SHA-256 compared.
+
 The built output stays reviewable: `dist/<browser>/` holds one readable `.js`
 file per TypeScript source module (comments preserved, under `extension/` and
 `core/`, mirroring `src/`), plus the two third-party libraries bundled on their
