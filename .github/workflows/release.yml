@@ -26,13 +26,13 @@ jobs:
       attestations: write # store the build provenance attestation
       artifact-metadata: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: 12.18.0
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
           cache: pnpm
@@ -86,12 +86,12 @@ jobs:
           (cd web-artifacts && sha256sum ./*.xpi >> SHA256SUMS)
           echo "signed=true" >> "$GITHUB_OUTPUT"
       - name: Attest build provenance
-        uses: actions/attest@v4
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: "web-artifacts/*.zip"
       - name: Attest the signed Firefox package
         if: steps.amo.outputs.signed == 'true'
-        uses: actions/attest@v4
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: "web-artifacts/*.xpi"
       - name: Name the dry-run artifact
@@ -102,7 +102,7 @@ jobs:
           echo "name=bandai-tcg-history-${version}-$(git rev-parse --short=7 HEAD)" >> "$GITHUB_OUTPUT"
       - name: Upload the dry-run archives
         if: github.ref_type != 'tag'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ steps.dry_run.outputs.name }}
           path: |
@@ -302,11 +302,11 @@ jobs:
       APP_NAME: Bandai TCG+ History
       BUNDLE_ID: com.side-6.bandai-tcg-history
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: 12.18.0
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
           cache: pnpm
@@ -323,7 +323,7 @@ jobs:
             --copy-resources \
             --no-open --no-prompt --force
       - name: Upload the Xcode project
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: safari-xcode-project
           path: ${{ runner.temp }}/safari
