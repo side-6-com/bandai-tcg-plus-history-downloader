@@ -59,10 +59,41 @@ jobs:
           diff "$RUNNER_TEMP/first-build" web-artifacts/SHA256SUMS
       - name: Drop the "latest" symlinks
         run: find web-artifacts -maxdepth 1 -type l -delete
+      # Firefox requires AMO-signed add-ons for permanent installs. Add the
+      # AMO API credentials as repository secrets (AMO_API_KEY,
+      # AMO_API_SECRET) to enable this; without them the release stays
+      # unsigned and the step is skipped.
+      - name: Sign the Firefox package with AMO
+        if: github.ref_type == 'tag'
+        id: amo
+        env:
+          AMO_API_KEY: ${{ secrets.AMO_API_KEY }}
+          AMO_API_SECRET: ${{ secrets.AMO_API_SECRET }}
+        run: |
+          if [ -z "$AMO_API_KEY" ] || [ -z "$AMO_API_SECRET" ]; then
+            echo "AMO credentials are not configured; skipping signing."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          pnpm exec web-ext sign \
+            --source-dir dist/firefox \
+            --channel=unlisted \
+            --api-key "$AMO_API_KEY" \
+            --api-secret "$AMO_API_SECRET" \
+            --artifacts-dir web-artifacts \
+            --no-input
+          # The signed .xpi joins the published checksums.
+          (cd web-artifacts && sha256sum ./*.xpi >> SHA256SUMS)
+          echo "signed=true" >> "$GITHUB_OUTPUT"
       - name: Attest build provenance
         uses: actions/attest@v4
         with:
           subject-path: "web-artifacts/*.zip"
+      - name: Attest the signed Firefox package
+        if: steps.amo.outputs.signed == 'true'
+        uses: actions/attest@v4
+        with:
+          subject-path: "web-artifacts/*.xpi"
       - name: Name the dry-run artifact
         if: github.ref_type != 'tag'
         id: dry_run
@@ -86,10 +117,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          files=(web-artifacts/*.zip web-artifacts/SHA256SUMS)
+          if [ "${{ steps.amo.outputs.signed }}" = "true" ]; then
+            files+=(web-artifacts/*.xpi)
+          fi
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" web-artifacts/*.zip web-artifacts/SHA256SUMS --clobber
+            gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber
           else
-            gh release create "$GITHUB_REF_NAME" web-artifacts/*.zip web-artifacts/SHA256SUMS \
+            gh release create "$GITHUB_REF_NAME" "${files[@]}" \
               --title "$GITHUB_REF_NAME" \
               --notes-file "$RUNNER_TEMP/release-notes.md" \
               --verify-tag
@@ -159,3 +194,75 @@ jobs:
           git commit -m "Compiled output for $GITHUB_REF_NAME"
           git tag -a "$audit_tag" -m "Compiled output for $GITHUB_REF_NAME"
           git push origin "$audit_tag"
+      # The Chrome Web Store and the Edge Add-ons sign packages themselves;
+      # there is nothing to sign locally. Both APIs can only update an item
+      # that already exists, so the first submission is manual in each
+      # dashboard. Each step is skipped until its repository secrets exist.
+      - name: Publish to the Chrome Web Store
+        if: github.ref_type == 'tag'
+        env:
+          CWS_PUBLISHER_ID: ${{ secrets.CWS_PUBLISHER_ID }}
+          CWS_EXTENSION_ID: ${{ secrets.CWS_EXTENSION_ID }}
+          CWS_CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
+          CWS_CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
+          CWS_REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
+        run: |
+          if [ -z "$CWS_REFRESH_TOKEN" ]; then
+            echo "Chrome Web Store credentials are not configured; skipping."
+            exit 0
+          fi
+          token=$(curl -fsS https://oauth2.googleapis.com/token \
+            -d client_id="$CWS_CLIENT_ID" \
+            -d client_secret="$CWS_CLIENT_SECRET" \
+            -d refresh_token="$CWS_REFRESH_TOKEN" \
+            -d grant_type=refresh_token | jq -r .access_token)
+          zip=$(ls web-artifacts/bandai-tcg-history-chrome-*.zip)
+          curl -fsS -X POST \
+            -H "Authorization: Bearer $token" \
+            -T "$zip" \
+            "https://chromewebstore.googleapis.com/upload/v2/publishers/$CWS_PUBLISHER_ID/items/$CWS_EXTENSION_ID:upload"
+          # If the upload is still IN_PROGRESS, wait a moment and rerun the
+          # publish call (or the job) once it has finished.
+          curl -fsS -X POST \
+            -H "Authorization: Bearer $token" \
+            -H "Content-Type: application/json" \
+            -d '{}' \
+            "https://chromewebstore.googleapis.com/v2/publishers/$CWS_PUBLISHER_ID/items/$CWS_EXTENSION_ID:publish"
+      - name: Publish to the Edge Add-ons
+        if: github.ref_type == 'tag'
+        env:
+          EDGE_PRODUCT_ID: ${{ secrets.EDGE_PRODUCT_ID }}
+          EDGE_CLIENT_ID: ${{ secrets.EDGE_CLIENT_ID }}
+          EDGE_API_KEY: ${{ secrets.EDGE_API_KEY }}
+        run: |
+          if [ -z "$EDGE_API_KEY" ]; then
+            echo "Edge Add-ons credentials are not configured; skipping."
+            exit 0
+          fi
+          zip=$(ls web-artifacts/bandai-tcg-history-edge-*.zip)
+          base="https://api.addons.microsoftedge.microsoft.com/v1/products/$EDGE_PRODUCT_ID"
+          location=$(curl -sS -D - -o /dev/null \
+            -H "Authorization: ApiKey $EDGE_API_KEY" \
+            -H "X-ClientID: $EDGE_CLIENT_ID" \
+            -H "Content-Type: application/zip" \
+            -X POST -T "$zip" \
+            "$base/submissions/draft/package" \
+            | tr -d '\r' | awk -F': ' 'tolower($1) == "location" { print $2 }')
+          operation=${location##*/}
+          echo "upload operation: $operation"
+          for _ in $(seq 1 60); do
+            state=$(curl -fsS \
+              -H "Authorization: ApiKey $EDGE_API_KEY" \
+              -H "X-ClientID: $EDGE_CLIENT_ID" \
+              "$base/submissions/draft/package/operations/$operation" | jq -r .status)
+            echo "upload status: $state"
+            if [ "$state" = "Succeeded" ]; then break; fi
+            if [ "$state" = "Failed" ]; then exit 1; fi
+            sleep 10
+          done
+          curl -fsS \
+            -H "Authorization: ApiKey $EDGE_API_KEY" \
+            -H "X-ClientID: $EDGE_CLIENT_ID" \
+            -H "Content-Type: application/json" \
+            -d '{"notes": "Automated release from GitHub Actions"}' \
+            -X POST "$base/submissions"
