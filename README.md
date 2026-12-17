@@ -1,25 +1,23 @@
 # bandai-tcg-api-downloader
 
 Downloads the signed-in player's Bandai TCG+ my-events, event details, match
-histories and registered decklists into a local, versioned directory. Every
-game's events are downloaded by default (no `game_title_id` filter;
-`--game-id` narrows it). The browser-compatible core lives in `src/core/` and
-takes an injected `fetch` and a storage interface; the Node CLI (`src/node/`)
-and the browser extension are thin adapters.
+histories and registered decklists into a local, versioned layout (see
+[docs/output-format.md](docs/output-format.md)). Every game's events are
+downloaded by default (no `game_title_id` filter). The browser-compatible core
+lives in `src/core/` and takes an injected `fetch` and a storage interface; the
+browser extension is a thin adapter, and `src/node/storage.ts` is the
+filesystem adapter used by the Node-side tests.
 
-- [docs/cli.md](docs/cli.md) — Node CLI, flags and generated API types
 - [docs/output-format.md](docs/output-format.md) — output layout and `manifest.json` schema (read by side-6's Go report)
 
 ```sh
-BANDAI_TCG_X_AUTHENTICATION='<token>' pnpm download --out /tmp/bandai-history
-# continue an interrupted run in the same directory
-BANDAI_TCG_X_AUTHENTICATION='<token>' pnpm download --out /tmp/bandai-history --resume
 pnpm tsc && pnpm lint && pnpm test
 ```
 
 The generated client types come from the sibling `../bandai-tcg-go` checkout
-(`pnpm generate-types`). Tests use local fixtures and injected responses; they
-never make a live Bandai request.
+(`pnpm generate-types`; `node scripts/generate-api-types.mjs` also accepts
+`--input <path>`, `--expect-hash <sha256>` and `--check`). Tests use local
+fixtures and injected responses; they never make a live Bandai request.
 
 The download is personal data and includes opponents' names and membership
 numbers. Do not commit it or share it.
@@ -27,8 +25,8 @@ numbers. Do not commit it or share it.
 ## Browser extension
 
 The Manifest V3 extension runs the same core in an extension tab and gives you a
-zip with the CLI layout (`manifest.json` + `generations/<gen>/raw/**`, including
-`raw/event-decks/**`). The zip is named
+zip with the documented layout (`manifest.json` + `generations/<gen>/raw/**`,
+including `raw/event-decks/**`). The zip is named
 `bandai-tcg-history-<membership>-<yyyy-mm-dd>.zip` and unpacks to
 `<membership>/bandai-tcg-history-<yyyy-mm-dd>/`, mirroring the personal archive
 layout. The date is the run's UTC date, not the export time.

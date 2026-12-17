@@ -1,7 +1,7 @@
 # Output format (cross-repo contract)
 
-This is the contract between the downloader (this repo, CLI and browser extension) and
-the Go reader in side-6 (`apps/go-backend/parser/bandaihistory`).
+This is the contract between the downloader in this repo (the browser
+extension) and the Go reader in side-6 (`apps/go-backend/parser/bandaihistory`).
 
 ```
 <out>/
@@ -9,7 +9,7 @@ the Go reader in side-6 (`apps/go-backend/parser/bandaihistory`).
   generations/<generation>/
     raw/
       my-events/all/page-<n>.json        (default: no game_title_id filter)
-      my-events/game-<id>/page-<n>.json  (when --game-id filters the run)
+      my-events/game-<id>/page-<n>.json  (when a game_title_id filter is configured)
       my-event-details/<eventID>.json
       event-history/<eventID>.json
       event-decks/<eventID>.json         (only for events with a registered deck)
@@ -22,7 +22,7 @@ date.
 
 ## Opt-in session token
 
-The extension can add one file the CLI never writes:
+The extension can add one file outside the generations tree:
 
 ```
 <membership>/bandai-tcg-history-<yyyy-mm-dd>/bandai-tcg-plus-token.json
@@ -61,9 +61,9 @@ raw files.
 By default the event list is unfiltered: the request omits `game_title_id`,
 so one paginated list covers every game and is saved under `my-events/all/`.
 Its `config.gameTitleIDs` is `[]` and each `listPages` entry has an empty
-`gameTitleID`. When the run is filtered with `--game-id`, one list is requested
-per game, saved under `my-events/game-<id>/`, and `config.gameTitleIDs` holds the
-requested ids in ascending order.
+`gameTitleID`. When the run is filtered by game (`config.gameTitleIDs`), one
+list is requested per game, saved under `my-events/game-<id>/`, and
+`config.gameTitleIDs` holds the requested ids in ascending order.
 
 Events are deduplicated by ID across game lists, so a single run has no
 duplicate matches; `listGameTitleIDs` merges the games an event appeared under
@@ -75,8 +75,7 @@ TypeScript spec hash, the effective download configuration, each raw
 page/event path, completeness flags, and failures. It contains no credentials.
 `complete` is false when any list/detail/history request failed, a required
 success/event/rounds field was missing or malformed, or a manifest entry is
-marked incomplete. The CLI exits `1` for an incomplete run even though it still
-writes the artifacts it has.
+marked incomplete. An incomplete run still writes the artifacts it has.
 
 The parser treats the manifest as the authority, not the filesystem: it never
 reads a detail or history artifact whose manifest entry is marked
@@ -86,7 +85,7 @@ exists at that path.
 ## Registered decklists
 
 Each event also asks `GET /api/user/event/deck/{eventID}` (skip with
-`fetchDecks: false` / `--no-decks`). Most events do not collect decklists. The
+`fetchDecks: false`). Most events do not collect decklists. The
 per-event manifest entry records the outcome in `deck`:
 
 - `saved`: the event has a registered deck (`success.registered_deck`); `deckRaw`

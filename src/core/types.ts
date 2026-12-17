@@ -91,8 +91,8 @@ export type FetchLike = (input: Request) => Promise<Response>;
 
 /**
  * The importer writes forward-slash relative paths. The Node adapter resolves
- * them under --out and makes each file replacement atomic; a browser adapter
- * can back this with OPFS or an in-memory map.
+ * them under its root directory and makes each file replacement atomic; a
+ * browser adapter can back this with OPFS or an in-memory map.
  */
 export interface HistoryStorage {
   writeText(path: string, contents: string): Promise<void>;
@@ -107,7 +107,7 @@ export interface DownloadOptions {
   storage: HistoryStorage;
   /** Passed to X-Authentication exactly as supplied. Never read from storage. */
   authToken: string;
-  /** Optional progress output; the CLI prints these messages to stderr. */
+  /** Optional human-readable progress output. */
   onProgress?: (message: string) => void;
   /** Structured progress for UIs; emitted at the same points as onProgress. */
   onProgressEvent?: (progress: DownloadProgress) => void;
@@ -120,7 +120,7 @@ export interface DownloadOptions {
   signal?: AbortSignal;
   /**
    * Sent as User-Agent only when set. Browsers forbid overriding it, so the
-   * extension leaves this unset; the Node CLI sends a mobile-browser UA.
+   * extension leaves this unset.
    */
   userAgent?: string;
   config?: ConfigOverrides;

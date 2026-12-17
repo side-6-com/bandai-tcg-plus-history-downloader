@@ -11,13 +11,13 @@ function safeTarget(root: string, relativePath: string): string {
   const target = resolve(root, relativePath);
   const rel = relative(root, target);
   if (rel === "" || rel.startsWith(`..${sep}`) || rel === "..") {
-    throw new Error(`output path escapes --out: ${relativePath}`);
+    throw new Error(`output path escapes the output root: ${relativePath}`);
   }
   return target;
 }
 
 /**
- * Filesystem storage for the Node CLI. Every file is written to a unique temp
+ * Filesystem storage adapter used by the Node-side tests. Every file is written to a unique temp
  * file in the same directory and renamed into place, so an interrupted run
  * never leaves a truncated raw response or manifest.
  */

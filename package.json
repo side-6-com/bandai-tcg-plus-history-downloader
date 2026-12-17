@@ -7,7 +7,6 @@
     "node": "26.x"
   },
   "scripts": {
-    "download": "tsx src/node/cli.ts download",
     "generate-types": "node scripts/generate-api-types.mjs",
     "build:extension": "node scripts/build-extension.mjs",
     "lint:extension": "web-ext lint -s dist/firefox --warnings-as-errors",
@@ -31,7 +30,6 @@
     "oxlint": "^1.94.0",
     "stylelint": "^18.1.0",
     "stylelint-config-recommended": "^19.1.0",
-    "tsx": "^4.23.15",
     "typescript": "5.9.3",
     "vitest": "^5.1.1",
     "web-ext": "^10.8.0",
