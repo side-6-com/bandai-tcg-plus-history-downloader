@@ -2,7 +2,9 @@ name: Release
 
 on:
   push:
-    tags: ["v*"]
+    # Release tags only: "v1.2.3" or "v1.2.3-rc.1". The audit tags this
+    # workflow pushes ("v1.2.3-dist") are excluded here and by the job guards.
+    tags: ["v[0-9]+.[0-9]+.[0-9]+*", "!v*-dist"]
   # Manual runs are dry runs: build, lint and attest, but publish nothing.
   workflow_dispatch:
 
@@ -18,6 +20,10 @@ jobs:
     # The audit tags ("v1.2.3-dist") also match "v*"; they are pushed by this
     # workflow itself and must never start a release.
     if: ${{ !endsWith(github.ref_name, '-dist') }}
+    # Tag runs hold the store secrets, which live in the "release" environment
+    # (required reviewer, release tags only). Manual dry runs publish nothing
+    # and run without it.
+    environment: ${{ github.ref_type == 'tag' && 'release' || '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -272,6 +278,7 @@ jobs:
     # whether the macOS runner is provisioned at all. Without the Apple
     # secrets the Safari job below is skipped, never started.
     if: ${{ github.ref_type == 'tag' && !endsWith(github.ref_name, '-dist') }}
+    environment: release
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -294,6 +301,7 @@ jobs:
     # membership: set the APPLE_* secrets to enable them.
     needs: [release, apple-creds]
     if: ${{ needs.apple-creds.outputs.enabled == 'true' }}
+    environment: release
     runs-on: macos-latest
     timeout-minutes: 30
     permissions:
