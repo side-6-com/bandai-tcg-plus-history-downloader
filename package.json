@@ -11,6 +11,7 @@
     "build:extension": "node scripts/build-extension.mjs",
     "lint:extension": "web-ext lint -s dist/firefox --warnings-as-errors",
     "test": "vitest run",
+    "release": "node scripts/release.mjs",
     "tsc": "tsc --noEmit",
     "lint": "oxlint . --ignore-pattern 'src/core/generated/*' && pnpm lint:css",
     "lint:css": "stylelint src/extension/style.css",

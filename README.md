@@ -36,6 +36,7 @@ pnpm install
 pnpm build:extension   # dist/{chrome,firefox,edge,opera,safari}/ and web-artifacts/*.zip
 pnpm lint:extension    # Firefox manifest and package checks
 pnpm lint              # JavaScript, TypeScript, and extension CSS checks
+pnpm release patch     # bump package.json, push the tag; GitHub Actions publishes the release
 ```
 
 Build from a Git checkout with a valid HEAD. All browser builds include the
