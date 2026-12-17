@@ -74,7 +74,7 @@ jobs:
               --notes-file "$RUNNER_TEMP/release-notes.md" \
               --verify-tag
           fi
-      - name: Publish the compiled output to the audit branch
+      - name: Publish the compiled output as an audit tag
         run: |
           set -euo pipefail
           version=$(node -p "require('./package.json').version")
@@ -85,13 +85,43 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git fetch origin audit/dist
-          git worktree add "$RUNNER_TEMP/audit" origin/audit/dist
-          # Keep the branch's own files (README.md, SHA256SUMS, PROVENANCE.md).
+          # Chain onto the newest audit tag so the history stays linear and
+          # GitHub's compare view can diff two releases.
+          git fetch origin --tags
+          previous=$(git for-each-ref --sort=-v:refname --format='%(refname:short)' 'refs/tags/*-dist' | head -1)
+          if [ -n "$previous" ]; then
+            git worktree add --detach "$RUNNER_TEMP/audit" "$previous"
+          else
+            git worktree add --detach "$RUNNER_TEMP/audit" HEAD
+            git -C "$RUNNER_TEMP/audit" checkout --orphan audit-entry
+            git -C "$RUNNER_TEMP/audit" rm -rf . -q
+          fi
+          # Keep the tag's own files (README.md, SHA256SUMS, PROVENANCE.md) and
+          # the worktree's .git file.
           rsync -a --delete \
+            --exclude=.git \
             --exclude=README.md --exclude=SHA256SUMS --exclude=PROVENANCE.md \
             dist/ "$RUNNER_TEMP/audit/"
           cp web-artifacts/SHA256SUMS "$RUNNER_TEMP/audit/SHA256SUMS"
+          cat > "$RUNNER_TEMP/audit/README.md" <<'EOF'
+          # Compiled output for auditing
+
+          Every release publishes the unpacked extension as a tag,
+          `v<version>-dist`, written by CI. Each tag holds all browser builds
+          (`chrome/`, `firefox/`, `edge/`, `opera/`, `safari/`), `SHA256SUMS`
+          for the release archives, and `PROVENANCE.md` with the source commit.
+
+          The tags are chained, so two releases diff cleanly:
+
+          ```sh
+          git diff v0.10.0-dist v0.11.0-dist
+          ```
+
+          The first-party JavaScript is one readable file per TypeScript module
+          (comments preserved); third-party libraries are bundled separately
+          under `vendor/`. See `docs/verifying-releases.md` in the main
+          repository for the full verification story.
+          EOF
           cat > "$RUNNER_TEMP/audit/PROVENANCE.md" <<EOF
           # $GITHUB_REF_NAME
 
@@ -106,6 +136,5 @@ jobs:
           cd "$RUNNER_TEMP/audit"
           git add -A
           git commit -m "Compiled output for $GITHUB_REF_NAME"
-          git tag "$audit_tag"
-          git push origin HEAD:audit/dist
+          git tag -a "$audit_tag" -m "Compiled output for $GITHUB_REF_NAME"
           git push origin "$audit_tag"

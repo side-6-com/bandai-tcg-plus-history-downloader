@@ -194,8 +194,8 @@ contact details or example data.
 
 Nothing here has to be taken on faith. Every release archive is reproducible
 from its source tag, carries a SHA-256 checksum and a signed build provenance
-attestation, and the compiled JavaScript is published on the `audit/dist`
-branch for reading and diffing. The full walkthrough is in
+attestation, and the compiled JavaScript is published as `v*-dist` tags for
+reading and diffing. The full walkthrough is in
 [docs/verifying-releases.md](docs/verifying-releases.md).
 
 ## Languages

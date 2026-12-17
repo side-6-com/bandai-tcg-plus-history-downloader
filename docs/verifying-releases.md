@@ -41,12 +41,12 @@ archive, or one built anywhere else, fails verification.
 
 ## 3. Read the compiled output
 
-The [`audit/dist`](https://github.com/side-6-com/bandai-tcg-plus-history-downloader/tree/audit/dist)
-branch is written by CI, one commit per release, tagged `vX.Y.Z-dist`. It holds
-the unpacked extension exactly as it was zipped: one readable `.js` file per
-TypeScript module (comments preserved), with third-party libraries bundled
-separately under `vendor/`. Diff two releases to see exactly what changed in
-the shipped code:
+Every release also publishes the unpacked extension as a tag, `vX.Y.Z-dist`
+(written by CI, all five browser builds in one tag). It holds the extension
+exactly as it was zipped: one readable `.js` file per TypeScript module
+(comments preserved), with third-party libraries bundled separately under
+`vendor/`. The tags are chained, so diffing two releases shows exactly what
+changed in the shipped code:
 
 ```sh
 git clone https://github.com/side-6-com/bandai-tcg-plus-history-downloader

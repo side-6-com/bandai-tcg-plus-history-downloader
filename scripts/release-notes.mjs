@@ -37,5 +37,5 @@ ${checksums}
 
 ### Audit
 
-The compiled output is on the \`audit/dist\` branch, tagged \`${tag}-dist\`.
+The compiled output is published as the tag \`${tag}-dist\` (all browser builds in one tag, chained to the previous release for diffing).
 `);
