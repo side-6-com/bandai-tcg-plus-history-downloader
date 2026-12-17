@@ -267,13 +267,33 @@ jobs:
             -d '{"notes": "Automated release from GitHub Actions"}' \
             -X POST "$base/submissions"
 
+  apple-creds:
+    # A job-level `if` cannot read secrets, so this tiny Linux job decides
+    # whether the macOS runner is provisioned at all. Without the Apple
+    # secrets the Safari job below is skipped, never started.
+    if: ${{ github.ref_type == 'tag' && !endsWith(github.ref_name, '-dist') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      enabled: ${{ steps.check.outputs.enabled }}
+    steps:
+      - id: check
+        env:
+          CERTIFICATE_P12: ${{ secrets.APPLE_CERTIFICATE_P12 }}
+        run: |
+          if [ -n "$CERTIFICATE_P12" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "Apple signing secrets are not configured; the Safari job stays off."
+          fi
+
   safari:
     # Safari packaging needs macOS; standard macOS runners are free on public
     # repositories. Signing and notarization need an Apple Developer Program
-    # membership: set the APPLE_* secrets to enable them. Until then the job
-    # only uploads the generated Xcode project as an artifact.
-    if: ${{ github.ref_type == 'tag' && !endsWith(github.ref_name, '-dist') }}
-    needs: release
+    # membership: set the APPLE_* secrets to enable them.
+    needs: [release, apple-creds]
+    if: ${{ needs.apple-creds.outputs.enabled == 'true' }}
     runs-on: macos-latest
     timeout-minutes: 30
     permissions:
