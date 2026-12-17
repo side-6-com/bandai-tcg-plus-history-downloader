@@ -63,11 +63,17 @@ jobs:
         uses: actions/attest@v4
         with:
           subject-path: "web-artifacts/*.zip"
+      - name: Name the dry-run artifact
+        if: github.ref_type != 'tag'
+        id: dry_run
+        run: |
+          version=$(node -p "require('./package.json').version")
+          echo "name=bandai-tcg-history-${version}-$(git rev-parse --short=7 HEAD)" >> "$GITHUB_OUTPUT"
       - name: Upload the dry-run archives
         if: github.ref_type != 'tag'
         uses: actions/upload-artifact@v7
         with:
-          name: extension-zips
+          name: ${{ steps.dry_run.outputs.name }}
           path: |
             web-artifacts/*.zip
             web-artifacts/SHA256SUMS
