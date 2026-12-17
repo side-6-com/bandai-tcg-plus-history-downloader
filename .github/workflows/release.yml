@@ -79,7 +79,7 @@ jobs:
           set -euo pipefail
           version=$(node -p "require('./package.json').version")
           audit_tag="v${version}-dist"
-          if git ls-remote --tags origin "refs/tags/$audit_tag" | grep -q .; then
+          if [ -n "$(git ls-remote --tags origin "refs/tags/$audit_tag")" ]; then
             echo "Audit tag $audit_tag already exists; nothing to publish."
             exit 0
           fi
