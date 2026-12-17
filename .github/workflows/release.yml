@@ -266,3 +266,110 @@ jobs:
             -H "Content-Type: application/json" \
             -d '{"notes": "Automated release from GitHub Actions"}' \
             -X POST "$base/submissions"
+
+  safari:
+    # Safari packaging needs macOS; standard macOS runners are free on public
+    # repositories. Signing and notarization need an Apple Developer Program
+    # membership: set the APPLE_* secrets to enable them. Until then the job
+    # only uploads the generated Xcode project as an artifact.
+    if: ${{ github.ref_type == 'tag' && !endsWith(github.ref_name, '-dist') }}
+    needs: release
+    runs-on: macos-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write # attach the signed app to the release
+    env:
+      APP_NAME: Bandai TCG+ History
+      BUNDLE_ID: com.side-6.bandai-tcg-history
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12.18.0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:extension
+      - name: Create the Xcode project
+        run: |
+          xcrun safari-web-extension-packager dist/safari \
+            --project-location "$RUNNER_TEMP/safari" \
+            --app-name "$APP_NAME" \
+            --bundle-identifier "$BUNDLE_ID" \
+            --swift \
+            --macos-only \
+            --copy-resources \
+            --no-open --no-prompt --force
+      - name: Upload the Xcode project
+        uses: actions/upload-artifact@v7
+        with:
+          name: safari-xcode-project
+          path: ${{ runner.temp }}/safari
+          if-no-files-found: error
+      - name: Import the signing certificate
+        id: sign
+        env:
+          CERTIFICATE_P12: ${{ secrets.APPLE_CERTIFICATE_P12 }}
+          CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          KEYCHAIN_PASSWORD: ${{ secrets.APPLE_KEYCHAIN_PASSWORD }}
+        run: |
+          if [ -z "$CERTIFICATE_P12" ]; then
+            echo "Apple signing certificate is not configured; building unsigned."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          keychain="$RUNNER_TEMP/build.keychain-db"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$keychain"
+          node -e "process.stdout.write(Buffer.from(process.env.CERTIFICATE_P12, 'base64'))" \
+            > "$RUNNER_TEMP/certificate.p12"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" \
+            -P "$CERTIFICATE_PASSWORD" -T /usr/bin/codesign -T /usr/bin/security
+          security set-key-partition-list -S apple-tool:,apple: \
+            -k "$KEYCHAIN_PASSWORD" "$keychain"
+          security list-keychains -d user -s "$keychain"
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+      - name: Build the Safari app
+        env:
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          project=$(find "$RUNNER_TEMP/safari" -maxdepth 3 -name "*.xcodeproj" | head -1)
+          xcodebuild -project "$project" -list
+          scheme=$(xcodebuild -project "$project" -list \
+            | awk '/Schemes:/{found=1; next} found && NF {print; exit}')
+          args=(-project "$project" -scheme "$scheme" -configuration Release
+            -derivedDataPath "$RUNNER_TEMP/build")
+          if [ "${{ steps.sign.outputs.signed }}" = "true" ]; then
+            args+=(
+              CODE_SIGN_STYLE=Manual
+              CODE_SIGN_IDENTITY="Developer ID Application"
+              DEVELOPMENT_TEAM="$TEAM_ID"
+              OTHER_CODE_SIGN_FLAGS="--timestamp --options runtime"
+            )
+          else
+            args+=(CODE_SIGNING_ALLOWED=NO)
+          fi
+          xcodebuild "${args[@]}" build
+      - name: Notarize and attach the app
+        if: steps.sign.outputs.signed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+        run: |
+          app=$(find "$RUNNER_TEMP/build/Build/Products/Release" -maxdepth 2 -name "*.app" | head -1)
+          ditto -c -k --keepParent "$app" "$RUNNER_TEMP/app.zip"
+          xcrun notarytool submit "$RUNNER_TEMP/app.zip" \
+            --apple-id "$APPLE_ID" \
+            --team-id "$APPLE_TEAM_ID" \
+            --password "$APPLE_APP_SPECIFIC_PASSWORD" \
+            --wait
+          xcrun stapler staple "$app"
+          version=$(node -p "require('./package.json').version")
+          name="bandai-tcg-history-safari-${version}-$(git rev-parse --short=7 HEAD)-macos.zip"
+          ditto -c -k --keepParent "$app" "web-artifacts/$name"
+          gh release upload "$GITHUB_REF_NAME" "web-artifacts/$name" --clobber
