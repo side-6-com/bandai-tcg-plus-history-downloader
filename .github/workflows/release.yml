@@ -3,6 +3,8 @@ name: Release
 on:
   push:
     tags: ["v*"]
+  # Manual runs are dry runs: build, lint and attest, but publish nothing.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -36,6 +38,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Check the tag matches package.json
+        if: github.ref_type == 'tag'
         run: |
           version=$(node -p "require('./package.json').version")
           if [ "v$version" != "$GITHUB_REF_NAME" ]; then
@@ -60,9 +63,20 @@ jobs:
         uses: actions/attest@v4
         with:
           subject-path: "web-artifacts/*.zip"
+      - name: Upload the dry-run archives
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@v7
+        with:
+          name: extension-zips
+          path: |
+            web-artifacts/*.zip
+            web-artifacts/SHA256SUMS
+          if-no-files-found: error
       - name: Write release notes
+        if: github.ref_type == 'tag'
         run: node scripts/release-notes.mjs > "$RUNNER_TEMP/release-notes.md"
       - name: Create or update the release
+        if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -75,6 +89,7 @@ jobs:
               --verify-tag
           fi
       - name: Publish the compiled output as an audit tag
+        if: github.ref_type == 'tag'
         run: |
           set -euo pipefail
           version=$(node -p "require('./package.json').version")
