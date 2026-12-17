@@ -1,4 +1,19 @@
-# bandai-tcg-api-downloader
+# Bandai TCG+ History Downloader
+
+[![Release](https://github.com/side-6-com/bandai-tcg-plus-history-downloader/actions/workflows/release.yml/badge.svg)](https://github.com/side-6-com/bandai-tcg-plus-history-downloader/actions/workflows/release.yml)
+[![CI](https://github.com/side-6-com/bandai-tcg-plus-history-downloader/actions/workflows/ci.yml/badge.svg)](https://github.com/side-6-com/bandai-tcg-plus-history-downloader/actions/workflows/ci.yml)
+
+<details>
+<summary>Read this in other languages</summary>
+
+- **繁體中文** · Bandai TCG+ 戰績下載器: 將你的 Bandai TCG+ 賽事紀錄、對局結果與已登錄牌組下載成 zip。不會上傳任何資料。
+- **简体中文** · Bandai TCG+ 战绩下载器: 将你的 Bandai TCG+ 赛事记录、对局结果和已登记卡组下载为 zip。不会上传任何数据。
+- **日本語** · Bandai TCG+ 履歴ダウンローダー: Bandai TCG+ のイベント履歴、対戦結果、登録済みデッキリストを ZIP 形式でダウンロードします。アップロードはしません。
+- **Bahasa Melayu** · Pemuat Turun Sejarah Bandai TCG+: Muat turun sejarah acara, keputusan perlawanan dan senarai dek berdaftar anda di Bandai TCG+ sebagai ZIP. Tiada apa-apa dimuat naik.
+- **Español** · Descargador de historial de Bandai TCG+: Descarga en ZIP tu historial de eventos, resultados de enfrentamientos y listas de mazo registradas en Bandai TCG+. No se sube nada.
+- **Português (Brasil)** · Downloader de histórico do Bandai TCG+: Baixe em um ZIP seu histórico de eventos, resultados de partidas e decklists registradas no Bandai TCG+. Nada é enviado.
+
+</details>
 
 Downloads the signed-in player's Bandai TCG+ my-events, event details, match
 histories and registered decklists into a local, versioned layout (see
@@ -8,7 +23,7 @@ lives in `src/core/` and takes an injected `fetch` and a storage interface; the
 browser extension is a thin adapter, and `src/node/storage.ts` is the
 filesystem adapter used by the Node-side tests.
 
-- [docs/output-format.md](docs/output-format.md) — output layout and `manifest.json` schema (read by side-6's Go report)
+- [docs/output-format.md](docs/output-format.md) — output layout and `manifest.json` schema (read by [side-6](https://side-6.com)'s Go report)
 
 ```sh
 pnpm tsc && pnpm lint && pnpm test
@@ -167,7 +182,8 @@ cleanup.
 
 ### Send to side-6
 
-The two send options work only when at least one upload key is pinned in
+The two send options send the archive to [side-6](https://side-6.com) and work
+only when at least one upload key is pinned in
 `src/extension/uploadConfig.ts`; until then the comparison is shown with both
 send buttons disabled and a note, and only **Just save an archive to this
 computer** runs. The send dialog's button asks for the upload origin first,
