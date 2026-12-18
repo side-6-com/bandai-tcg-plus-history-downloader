@@ -21,7 +21,23 @@ const checksums = (await readFile(new URL("../web-artifacts/SHA256SUMS", import.
 
 console.log(`## ${tag}
 
+[Installation instructions](${server}/${repository}/blob/${tag}/README.md#installation)
+
 Built by GitHub Actions from commit [\`${sha.slice(0, 12)}\`](${server}/${repository}/commit/${sha}) ([workflow run](${server}/${repository}/actions/runs/${runId})).
+
+### Install
+
+Download the archive for your browser, unpack it, then load the unpacked folder:
+
+| Browser | Steps |
+|---|---|
+| Chrome | \`chrome://extensions\` → Developer mode → **Load unpacked** → the unpacked folder |
+| Edge | \`edge://extensions\` → Developer mode → **Load unpacked** → the unpacked folder |
+| Opera | \`opera:extensions\` → Developer mode → **Load Unpacked Extension** → the unpacked folder |
+| Firefox 142+ | \`about:debugging#/runtime/this-firefox\` → **Load Temporary Add-on…** → \`manifest.json\` (the signed \`.xpi\`, when attached, installs permanently) |
+| Safari 17.4+ | See the README (Xcode packaging) |
+
+This is the development version of the extension. The live version is still being reviewed by browser publishers, so it is not in the browser stores yet. Full instructions, including translations: [README](${server}/${repository}/blob/${tag}/README.md#installation).
 
 ### Artifacts (SHA-256)
 
