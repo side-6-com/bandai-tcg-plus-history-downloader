@@ -19,6 +19,8 @@ and decklists to a ZIP file on your computer
 - **Verifiable.** Reproducible builds, SHA-256 checksums, signed provenance,
   and readable compiled JavaScript.
 
+See [Installation](#installation) to load it into your browser.
+
 <details>
 <summary>繁體中文</summary>
 
@@ -28,6 +30,8 @@ and decklists to a ZIP file on your computer
 - **預設保護隱私。** 從已登入的 Bandai TCG+ 分頁讀取工作階段，從不儲存 token。除非你在同意對話框中主動選擇，否則不會傳送任何資料到 side-6；上傳內容會以 side-6 的固定公鑰進行端對端加密(P-256 ECDH + AES-256-GCM)。
 - **支援各大瀏覽器。** Chrome、Firefox 142+、Edge、Opera 與 Safari 17.4+，同一份原始碼。
 - **可驗證。** 可重現的建置、SHA-256 校驗碼、簽署的來源證明，以及可閱讀的編譯後 JavaScript。
+
+載入瀏覽器的方式請見[安裝說明](#installation-zh-tw)。
 
 </details>
 
@@ -40,6 +44,8 @@ and decklists to a ZIP file on your computer
 - **支持各大浏览器。** Chrome、Firefox 142+、Edge、Opera 和 Safari 17.4+，同一份源代码。
 - **可验证。** 可复现的构建、SHA-256 校验和、签名的来源证明，以及可阅读的编译后 JavaScript。
 
+加载到浏览器的方法请见[安装说明](#installation-zh-cn)。
+
 </details>
 
 <details>
@@ -50,6 +56,8 @@ Bandai TCG+ のイベント履歴、対戦結果、デッキリストを ZIP フ
 - **既定でプライベート。** サインイン済みの Bandai TCG+ タブからセッションを読み取り、トークンは保存しません。同意ダイアログで選択しない限り、side-6 には何も送信されません。アップロードは side-6 の固定公開鍵でエンドツーエンド暗号化されます(P-256 ECDH + AES-256-GCM)。
 - **主要ブラウザに対応。** Chrome、Firefox 142 以降、Edge、Opera、Safari 17.4 以降を同じソースから。
 - **検証可能。** 再現可能なビルド、SHA-256 チェックサム、署名付きの来歴、読めるコンパイル済み JavaScript。
+
+ブラウザーへの読み込み方は[インストール手順](#installation-ja)をご覧ください。
 
 </details>
 
@@ -62,6 +70,8 @@ Sambungan pelayar yang menyimpan sejarah acara, keputusan perlawanan dan senarai
 - **Semua pelayar.** Chrome, Firefox 142+, Edge, Opera dan Safari 17.4+, daripada satu sumber.
 - **Boleh disahkan.** Binaan boleh dihasilkan semula, checksum SHA-256, provenance bertandatangan, dan JavaScript terkompil yang boleh dibaca.
 
+Lihat [arahan pemasangan](#installation-ms) untuk memuatkannya dalam pelayar anda.
+
 </details>
 
 <details>
@@ -73,6 +83,8 @@ Una extensión de navegador que guarda tu historial de eventos, resultados de pa
 - **Todos los navegadores.** Chrome, Firefox 142+, Edge, Opera y Safari 17.4+, desde un mismo código fuente.
 - **Verificable.** Compilaciones reproducibles, sumas SHA-256, procedencia firmada y JavaScript compilado legible.
 
+Consulta las [instrucciones de instalación](#installation-es) para cargarla en tu navegador.
+
 </details>
 
 <details>
@@ -83,6 +95,8 @@ Uma extensão de navegador que salva seu histórico de eventos, resultados de pa
 - **Privada por padrão.** Lê sua sessão de uma aba do Bandai TCG+ já conectada e nunca armazena o token. Nada é enviado ao side-6, a menos que você escolha em um diálogo de consentimento, e os envios são criptografados de ponta a ponta com a chave fixada do side-6 (P-256 ECDH + AES-256-GCM).
 - **Todos os navegadores.** Chrome, Firefox 142+, Edge, Opera e Safari 17.4+, a partir do mesmo código-fonte.
 - **Verificável.** Compilações reproduzíveis, somas SHA-256, proveniência assinada e JavaScript compilado legível.
+
+Veja as [instruções de instalação](#installation-pt-br) para carregá-la no seu navegador.
 
 </details>
 
@@ -125,6 +139,8 @@ Then sign in to Bandai TCG+ in a tab and click the toolbar button.
 > The download is personal data and includes opponents' names and membership
 > numbers. Do not commit or share it.
 
+<a id="installation-zh-tw"></a>
+
 <details>
 <summary>繁體中文</summary>
 
@@ -160,6 +176,8 @@ pnpm install && pnpm build:extension
 > 下載的內容屬於個人資料，包含對手的姓名與會員編號。請勿提交或分享。
 
 </details>
+
+<a id="installation-zh-cn"></a>
 
 <details>
 <summary>简体中文</summary>
@@ -197,6 +215,8 @@ pnpm install && pnpm build:extension
 
 </details>
 
+<a id="installation-ja"></a>
+
 <details>
 <summary>日本語</summary>
 
@@ -232,6 +252,8 @@ pnpm install && pnpm build:extension
 > ダウンロードされるデータは個人情報で、対戦相手の名前や会員番号が含まれます。コミットしたり共有したりしないでください。
 
 </details>
+
+<a id="installation-ms"></a>
 
 <details>
 <summary>Bahasa Melayu</summary>
@@ -269,6 +291,8 @@ Kemudian log masuk ke Bandai TCG+ dalam satu tab dan klik butang bar alat.
 
 </details>
 
+<a id="installation-es"></a>
+
 <details>
 <summary>Español</summary>
 
@@ -304,6 +328,8 @@ Después, inicia sesión en Bandai TCG+ en una pestaña y haz clic en el botón 
 > La descarga son datos personales e incluye nombres y números de miembro de tus oponentes. No la subas a un repositorio ni la compartas.
 
 </details>
+
+<a id="installation-pt-br"></a>
 
 <details>
 <summary>Português (Brasil)</summary>
