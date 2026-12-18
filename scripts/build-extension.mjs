@@ -218,7 +218,26 @@ async function loadManifestBuilder() {
   const code = bundled.outputFiles[0].text;
   const dataURL = `data:text/javascript;base64,${Buffer.from(code).toString("base64")}`;
   const module = await import(dataURL);
-  return module.buildManifest;
+  return { buildManifest: module.buildManifest, uploadEnvironments: module.UPLOAD_ENVIRONMENTS };
+}
+
+/**
+ * Rewrites the emitted upload environment constant. The source default is
+ * production; a staging build flips the one-line constant in the emitted
+ * module, because the origin and the pinned keys are compile-time trust
+ * anchors, not runtime settings.
+ */
+async function patchUploadEnvironment(outDir, uploadEnv) {
+  if (uploadEnv === "production") return;
+  const file = join(outDir, "extension", "uploadConfig.js");
+  const code = await readFile(file, "utf8");
+  const from = 'const UPLOAD_ENV = "production";';
+  const to = `const UPLOAD_ENV = "${uploadEnv}";`;
+  const occurrences = code.split(from).length - 1;
+  if (occurrences !== 1) {
+    throw new Error(`${relative(root, file)}: expected one "${from}", found ${occurrences}`);
+  }
+  await writeFile(file, code.replace(from, to));
 }
 
 async function walk(directory, prefix = "") {
@@ -245,7 +264,7 @@ async function zipDirectory(directory, outFile, mtime) {
   return zipped.length;
 }
 
-async function buildBrowser(browser, version, buildManifest, provenance) {
+async function buildBrowser(browser, version, buildManifest, provenance, uploadEnv, uploadOrigins) {
   const outDir = join(distDir, browser);
   await rm(outDir, { recursive: true, force: true });
   await mkdir(outDir, { recursive: true });
@@ -265,6 +284,7 @@ async function buildBrowser(browser, version, buildManifest, provenance) {
 
   emitModules(collectModules(entries), outDir);
   await rewriteAndCheckImports(outDir);
+  await patchUploadEnvironment(outDir, uploadEnv);
 
   // Build provenance for the pages' version line, fetched at runtime like the
   // locale catalogs. The commit epoch only feeds the ZIP timestamps.
@@ -285,15 +305,16 @@ async function buildBrowser(browser, version, buildManifest, provenance) {
     await copyFile(source, path);
   }
 
-  const manifest = buildManifest(browser, version);
+  const manifest = buildManifest(browser, version, uploadOrigins);
   await writeFile(join(outDir, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
 
   const dirty = provenance.dirty ? "+dirty" : "";
-  const zipName = `bandai-tcg-history-${browser}-${version}-${provenance.sha}${dirty}.zip`;
+  const channel = uploadEnv === "production" ? "" : `-${uploadEnv}`;
+  const zipName = `bandai-tcg-history-${browser}-${version}-${provenance.sha}${dirty}${channel}.zip`;
   const bytes = await zipDirectory(outDir, join(artifactsDir, zipName), epoch * 1000);
 
-  // Unversioned "latest" link, replaced on every build.
-  const latest = `bandai-tcg-history-${browser}.zip`;
+  // Unversioned "latest" link, replaced on every build of the same channel.
+  const latest = `bandai-tcg-history-${browser}${channel}.zip`;
   await rm(join(artifactsDir, latest), { force: true });
   await symlink(zipName, join(artifactsDir, latest));
 
@@ -303,15 +324,27 @@ async function buildBrowser(browser, version, buildManifest, provenance) {
 async function main() {
   const pkg = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
   const provenance = await buildProvenance();
-  const buildManifest = await loadManifestBuilder();
+  const uploadEnv = process.env.UPLOAD_ENV ?? "production";
+  if (uploadEnv !== "production" && uploadEnv !== "staging") {
+    throw new Error(`UPLOAD_ENV must be "production" or "staging", not "${uploadEnv}"`);
+  }
+  const { buildManifest, uploadEnvironments } = await loadManifestBuilder();
+  const uploadOrigins = uploadEnvironments[uploadEnv].origins;
   await mkdir(artifactsDir, { recursive: true });
 
   const results = [];
   for (const browser of Object.keys(browserTargets)) {
-    const result = await buildBrowser(browser, pkg.version, buildManifest, provenance);
+    const result = await buildBrowser(
+      browser,
+      pkg.version,
+      buildManifest,
+      provenance,
+      uploadEnv,
+      uploadOrigins,
+    );
     results.push(result);
     console.log(
-      `${browser}: ${result.outDir} (${result.files} files) → web-artifacts/${result.zipName} → web-artifacts/${result.latest} (${result.bytes} bytes)`,
+      `${browser} (${uploadEnv} → ${uploadOrigins.join(",")}): ${result.outDir} (${result.files} files) → web-artifacts/${result.zipName} → web-artifacts/${result.latest} (${result.bytes} bytes)`,
     );
   }
 

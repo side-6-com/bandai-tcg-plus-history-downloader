@@ -45,7 +45,7 @@ paste credentials).
 | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
 | `https://www.bandai-tcg-plus.com/*`                                                                              | Lets `scripting` and `tabs.query` reach the open Bandai tab to read `userToken`.                       |
 | `https://api.bandai-tcg-plus.com/*`                                                                              | Verifies the signed-in membership number and fetches the user's events, match histories and decklists. |
-| `https://upload.side-6.com/*` (placeholder; the release sets the real origin in `src/extension/uploadConfig.ts`) | Sends the export to side-6's upload service, only when the user clicks **Send to side-6**.             |
+| `https://upload.side-6.com/*` (production build; staging pins `https://upload-staging.side-6.com/*`)                         | Sends the export to side-6's upload service, only when the user clicks **Send to side-6**.             |
 
 They are optional so nothing is granted until the user asks: the Bandai origins
 at the toolbar click, the upload origin at the Send click. On Firefox, the

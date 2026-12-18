@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { BANDAI_HOST_PERMISSIONS, UPLOAD_HOST_PERMISSION } from "../src/extension/hosts";
+import { BANDAI_HOST_PERMISSIONS, UPLOAD_HOST_PERMISSIONS } from "../src/extension/hosts";
 import { BACKGROUND_SCRIPT, buildManifest, GECKO_EXTENSION_ID } from "../src/extension/manifest";
-import { UPLOAD_ORIGIN } from "../src/extension/uploadConfig";
+import { UPLOAD_ORIGINS } from "../src/extension/uploadConfig";
 
 const EXPECTED_HOSTS = [
   "https://www.bandai-tcg-plus.com/*",
   "https://api.bandai-tcg-plus.com/*",
-  `${UPLOAD_ORIGIN}/*`,
+  ...UPLOAD_HOST_PERMISSIONS,
 ];
 
 describe("buildManifest", () => {
@@ -58,12 +58,12 @@ describe("buildManifest", () => {
   it("shares the host lists with the runtime permission requests", () => {
     const manifest = buildManifest("chrome", "1.2.3");
     // The toolbar click asks for the Bandai origins; the upload button asks
-    // for the upload origin separately.
+    // for the primary upload origin separately.
     expect(manifest.optional_host_permissions).toEqual([
       ...BANDAI_HOST_PERMISSIONS,
-      UPLOAD_HOST_PERMISSION,
+      ...UPLOAD_HOST_PERMISSIONS,
     ]);
-    expect(UPLOAD_HOST_PERMISSION).toBe(`${UPLOAD_ORIGIN}/*`);
+    expect(UPLOAD_HOST_PERMISSIONS).toEqual(UPLOAD_ORIGINS.map((origin) => `${origin}/*`));
   });
 
   it("does not share mutable nested objects between builds", () => {

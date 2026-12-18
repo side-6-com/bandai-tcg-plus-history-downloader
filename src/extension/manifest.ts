@@ -1,5 +1,7 @@
-import { UPLOAD_HOST_PERMISSION } from "./hosts";
+import { UPLOAD_ENVIRONMENTS, UPLOAD_ORIGINS } from "./uploadConfig";
 import baseManifest from "./manifest.base.json";
+
+export { UPLOAD_ENVIRONMENTS };
 
 export type ExtensionBrowser = "chrome" | "firefox" | "edge" | "opera" | "safari";
 
@@ -39,16 +41,22 @@ export interface ExtensionManifest {
 
 /**
  * Builds the per-browser manifest from the shared base, adding Gecko settings
- * only for Firefox.
+ * only for Firefox. `uploadOrigins` are where the upload service lives, primary
+ * first; the build passes the origins of the environment it is building for.
  */
-export function buildManifest(browser: ExtensionBrowser, version: string): ExtensionManifest {
+export function buildManifest(
+  browser: ExtensionBrowser,
+  version: string,
+  uploadOrigins: readonly string[] = UPLOAD_ORIGINS,
+): ExtensionManifest {
   const manifest = structuredClone(baseManifest) as unknown as ExtensionManifest;
   manifest.version = version;
-  // The upload origin is appended from its config, so the placeholder lives in
-  // one place. It is optional and requested from the upload button's click.
+  // The upload origins are appended from their config, so the placeholder
+  // lives in one place. They are optional and the primary one is requested
+  // from the upload button's click.
   manifest.optional_host_permissions = [
     ...manifest.optional_host_permissions,
-    UPLOAD_HOST_PERMISSION,
+    ...uploadOrigins.map((origin) => `${origin}/*`),
   ];
   // Firefox has no MV3 service workers; it runs background scripts as an event
   // page. Chrome, Edge, Opera and Safari use the module service worker.

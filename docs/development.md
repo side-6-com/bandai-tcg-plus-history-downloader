@@ -4,6 +4,7 @@
 pnpm install
 pnpm tsc && pnpm lint && pnpm test
 pnpm build:extension   # dist/{chrome,firefox,edge,opera,safari}/ and web-artifacts/*.zip
+UPLOAD_ENV=staging pnpm build:extension   # the same, pinned to upload-staging.side-6.com
 pnpm lint:extension    # Firefox manifest and package checks
 pnpm release patch     # bump, tag and push; GitHub Actions publishes the release
 ```
