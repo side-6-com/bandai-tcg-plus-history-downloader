@@ -4,7 +4,7 @@
 
 > **開發版本。** 本說明安裝的是擴充功能的開發版本。正式版本仍在由瀏覽器發行商審核中，因此尚未上架瀏覽器商店。
 
-這個下載器的 side-6 頁面正在建置中：[side-6.com/en/history-downloader](https://side-6.com/en/history-downloader)。
+side-6: [side-6.com/en/history-downloader](https://side-6.com/en/history-downloader)
 
 先建置，再從 `dist/` 載入對應瀏覽器的資料夾：
 
@@ -16,9 +16,9 @@ pnpm install && pnpm build:extension
 
 | 瀏覽器 | 步驟 | 官方指南 |
 |---|---|---|
-| Chrome | `chrome://extensions` → Developer mode → **Load unpacked** → `dist/chrome/` | [載入未封裝的擴充功能](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world#load-unpacked) |
+| Chrome | `chrome://extensions` → Developer mode → **Load unpacked** → `dist/chrome/` | [載入未封裝的擴充功能](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world?hl=zh-tw#load-unpacked) |
 | Firefox 142+ | `about:debugging#/runtime/this-firefox` → **Load Temporary Add-on…** → `dist/firefox/manifest.json` | [在 Firefox 中暫時安裝](https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/) |
-| Edge | `edge://extensions` → Developer mode → **Load unpacked** → `dist/edge/` | [側載擴充功能](https://learn.microsoft.com/en-us/microsoft-edge/extensions/getting-started/extension-sideloading) |
+| Edge | `edge://extensions` → Developer mode → **Load unpacked** → `dist/edge/` | [側載擴充功能](https://learn.microsoft.com/zh-tw/microsoft-edge/extensions/getting-started/extension-sideloading) |
 | Opera | `opera:extensions` → Developer mode → **Load Unpacked Extension** → `dist/opera/` | [測試擴充功能](https://help.opera.com/en/extensions/testing/) |
 | Safari 17.4+ | Safari 開發者設定 → **Add Temporary Extension** → `dist/safari/` | [執行你的 Safari 網頁擴充功能](https://developer.apple.com/documentation/safariservices/running-your-safari-web-extension) |
 

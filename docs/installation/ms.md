@@ -4,7 +4,7 @@
 
 > **Versi pembangunan.** Arahan ini memasang versi pembangunan sambungan. Versi langsung masih disemak oleh penerbit pelayar, jadi ia belum tersedia di kedai pelayar.
 
-Halaman side-6 untuk pemuat turun ini sedang dibina: [side-6.com/en/history-downloader](https://side-6.com/en/history-downloader).
+side-6: [side-6.com/en/history-downloader](https://side-6.com/en/history-downloader)
 
 Bina dahulu, kemudian muatkan folder untuk pelayar anda daripada `dist/`:
 

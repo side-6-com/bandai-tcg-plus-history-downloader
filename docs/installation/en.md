@@ -6,7 +6,7 @@
 > of the extension. The live version is still being reviewed by browser
 > publishers, so it is not in the browser stores yet.
 
-The side-6 page for this downloader is being built: [side-6.com/en/history-downloader](https://side-6.com/en/history-downloader).
+side-6: [side-6.com/en/history-downloader](https://side-6.com/en/history-downloader)
 
 Build, then load the folder for your browser from `dist/`:
 

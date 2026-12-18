@@ -105,9 +105,9 @@ Veja as [instruções de instalação](docs/installation/pt-BR.md) para carregá
 > of the extension. The live version is still being reviewed by browser
 > publishers, so it is not in the browser stores yet.
 
-The side-6 page for this downloader is being built: [side-6.com/en/history-downloader](https://side-6.com/en/history-downloader).
+side-6: [side-6.com/en/history-downloader](https://side-6.com/en/history-downloader)
 
-Installation instructions by language: [English](docs/installation/en.md) · [繁體中文](docs/installation/zh-TW.md) · [简体中文](docs/installation/zh-CN.md) · [日本語](docs/installation/ja.md) · [Bahasa Melayu](docs/installation/ms.md) · [Español](docs/installation/es.md) · [Português (Brasil)](docs/installation/pt-BR.md).
+Installation instructions by language: [Installation instructions](docs/installation/en.md) · [安裝說明](docs/installation/zh-TW.md) · [安装说明](docs/installation/zh-CN.md) · [インストール手順](docs/installation/ja.md) · [Arahan pemasangan](docs/installation/ms.md) · [Instrucciones de instalación](docs/installation/es.md) · [Instruções de instalação](docs/installation/pt-BR.md).
 
 Build, then load the folder for your browser from `dist/`:
 

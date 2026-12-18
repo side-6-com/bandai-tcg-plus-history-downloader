@@ -4,7 +4,7 @@
 
 > **Versión de desarrollo.** Estas instrucciones instalan la versión de desarrollo de la extensión. La versión publicada todavía está en revisión por parte de los editores de navegadores, así que aún no está en las tiendas de navegadores.
 
-La página de side-6 para este descargador está en construcción: [side-6.com/en/history-downloader](https://side-6.com/en/history-downloader).
+side-6: [side-6.com/en/history-downloader](https://side-6.com/en/history-downloader)
 
 Compila y luego carga la carpeta de tu navegador desde `dist/`:
 
@@ -16,9 +16,9 @@ Los nombres de menú de la tabla están en inglés; tu navegador puede mostrarlo
 
 | Navegador | Pasos | Guía oficial |
 |---|---|---|
-| Chrome | `chrome://extensions` → Developer mode → **Load unpacked** → `dist/chrome/` | [Cargar una extensión descomprimida](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world#load-unpacked) |
+| Chrome | `chrome://extensions` → Developer mode → **Load unpacked** → `dist/chrome/` | [Cargar una extensión descomprimida](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world?hl=es#load-unpacked) |
 | Firefox 142+ | `about:debugging#/runtime/this-firefox` → **Load Temporary Add-on…** → `dist/firefox/manifest.json` | [Instalación temporal en Firefox](https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/) |
-| Edge | `edge://extensions` → Developer mode → **Load unpacked** → `dist/edge/` | [Instalar una extensión manualmente (sideload)](https://learn.microsoft.com/en-us/microsoft-edge/extensions/getting-started/extension-sideloading) |
+| Edge | `edge://extensions` → Developer mode → **Load unpacked** → `dist/edge/` | [Instalar una extensión manualmente (sideload)](https://learn.microsoft.com/es-es/microsoft-edge/extensions/getting-started/extension-sideloading) |
 | Opera | `opera:extensions` → Developer mode → **Load Unpacked Extension** → `dist/opera/` | [Probar extensiones](https://help.opera.com/en/extensions/testing/) |
 | Safari 17.4+ | Ajustes de desarrollador de Safari → **Add Temporary Extension** → `dist/safari/` | [Ejecutar tu extensión web de Safari](https://developer.apple.com/documentation/safariservices/running-your-safari-web-extension) |
 

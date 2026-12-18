@@ -18,10 +18,13 @@ if (!tag || !sha || !repository || !server || !runId) {
 }
 
 const checksums = (await readFile(new URL("../web-artifacts/SHA256SUMS", import.meta.url), "utf8")).trim();
+const docs = `${server}/${repository}/blob/${tag}`;
 
 console.log(`## ${tag}
 
-[Installation instructions](${server}/${repository}/blob/${tag}/README.md#installation)
+[side-6.com instructions](https://side-6.com/en/history-downloader)
+
+[Installation instructions](${docs}/docs/installation/en.md) · [安裝說明](${docs}/docs/installation/zh-TW.md) · [安装说明](${docs}/docs/installation/zh-CN.md) · [インストール手順](${docs}/docs/installation/ja.md) · [Arahan pemasangan](${docs}/docs/installation/ms.md) · [Instrucciones de instalación](${docs}/docs/installation/es.md) · [Instruções de instalação](${docs}/docs/installation/pt-BR.md)
 
 Built by GitHub Actions from commit [\`${sha.slice(0, 12)}\`](${server}/${repository}/commit/${sha}) ([workflow run](${server}/${repository}/actions/runs/${runId})).
 
@@ -37,7 +40,7 @@ Download the archive for your browser, unpack it, then load the unpacked folder:
 | Firefox 142+ | \`about:debugging#/runtime/this-firefox\` → **Load Temporary Add-on…** → \`manifest.json\` (the signed \`.xpi\`, when attached, installs permanently) |
 | Safari 17.4+ | See the README (Xcode packaging) |
 
-This is the development version of the extension. The live version is still being reviewed by browser publishers, so it is not in the browser stores yet. Full instructions, including translations: [README](${server}/${repository}/blob/${tag}/README.md#installation).
+This is the development version of the extension. The live version is still being reviewed by browser publishers, so it is not in the browser stores yet. Full instructions, including translations: [README](${docs}/README.md#installation).
 
 ### Artifacts (SHA-256)
 
