@@ -1,0 +1,11 @@
+{
+  "extName": {
+    "message": "Bandai TCG+ 戰績下載器"
+  },
+  "extDescription": {
+    "message": "將你的 Bandai TCG+ 賽事紀錄、對局結果與已登錄牌組下載成 zip。不會上傳任何資料。"
+  },
+  "actionTitle": {
+    "message": "下載我的 Bandai TCG+ 戰績"
+  }
+}

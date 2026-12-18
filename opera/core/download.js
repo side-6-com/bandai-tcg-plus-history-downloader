@@ -1,0 +1,563 @@
+import { BandaiApiClient, BandaiRequestError, DownloadCancelledError, PaginationStalledError, errorMessage, } from "./client.js";
+import { BANDAI_API_SPEC_META } from "./generated/bandai-api.meta.js";
+import { resolveConfig, HISTORY_ENDPOINTS } from "./types.js";
+const SOURCE = "bandai-tcg-plus";
+const GENERATOR = "bandai-tcg-api-importer/2";
+const GENERATION_SEGMENT = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+function randomSuffix() {
+    const crypto = globalThis.crypto;
+    if (crypto?.getRandomValues) {
+        const bytes = crypto.getRandomValues(new Uint8Array(6));
+        return [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+    }
+    return Math.random().toString(16).slice(2, 14).padEnd(12, "0");
+}
+function createGeneration(now, supplied) {
+    const value = supplied ?? `g-${now}-${randomSuffix()}`;
+    if (!GENERATION_SEGMENT.test(value)) {
+        throw new Error(`invalid generation name: ${value}`);
+    }
+    return value;
+}
+function object(value) {
+    return value && typeof value === "object" && !Array.isArray(value)
+        ? value
+        : null;
+}
+function array(value) {
+    return Array.isArray(value) ? value : null;
+}
+function numericID(value) {
+    if (typeof value === "number" && Number.isSafeInteger(value) && value > 0) {
+        return String(value);
+    }
+    if (typeof value === "string" && /^[1-9]\d*$/.test(value))
+        return value;
+    return null;
+}
+function totalOf(value) {
+    if (typeof value === "number" && Number.isSafeInteger(value) && value >= 0) {
+        return value;
+    }
+    if (typeof value === "string" && /^\d+$/.test(value))
+        return Number(value);
+    return null;
+}
+function requireSuccess(payload, label) {
+    const root = object(payload);
+    const success = root && object(root.success);
+    if (!success)
+        throw new Error(`${label} returned no success object`);
+    return success;
+}
+function requireDetail(payload, label) {
+    const success = requireSuccess(payload, label);
+    if (!object(success.event)) {
+        throw new Error(`${label} returned no success.event object`);
+    }
+    return success;
+}
+function requireHistory(payload, label) {
+    const success = requireSuccess(payload, label);
+    if (!object(success.event)) {
+        throw new Error(`${label} returned no success.event object`);
+    }
+    if (!array(success.rounds)) {
+        throw new Error(`${label} returned no success.rounds array`);
+    }
+    return success;
+}
+/** A registered deck is `success.registered_deck`; other 200s mean no deck
+ * (the body then only lists the player's own unrelated decks). */
+function hasRegisteredDeck(payload) {
+    const root = object(payload);
+    const success = root && object(root.success);
+    return !!(success && object(success.registered_deck));
+}
+function deckFlags(payload) {
+    const root = object(payload);
+    const success = root && object(root.success);
+    if (!success)
+        return undefined;
+    const flags = {
+        ...(typeof success.is_event_deck_registration_accepting === "boolean"
+            ? { accepting: success.is_event_deck_registration_accepting }
+            : {}),
+        ...(typeof success.is_deck_register === "boolean"
+            ? { registered: success.is_deck_register }
+            : {}),
+    };
+    return Object.keys(flags).length > 0 ? flags : undefined;
+}
+function listEvents(payload) {
+    const success = requireSuccess(payload, "my-event list");
+    const events = array(success.events);
+    if (!events)
+        throw new Error("my-event list returned no events array");
+    return { events, total: totalOf(success.total) };
+}
+/**
+ * The game_title_id carried by a list record. The response uses a numeric
+ * string; the number form is accepted too. Unfiltered list queries rely on it
+ * to tell which game each event belongs to.
+ */
+function eventGameTitleID(record) {
+    const value = record.game_title_id;
+    if (typeof value === "number" && Number.isSafeInteger(value) && value > 0) {
+        return String(value);
+    }
+    if (typeof value === "string" && /^[1-9]\d*$/.test(value))
+        return value;
+    return null;
+}
+function failureMessage(error) {
+    if (error instanceof BandaiRequestError && error.status) {
+        return `${error.message} (HTTP ${error.status})`;
+    }
+    return errorMessage(error);
+}
+function formatResponse(response) {
+    if (response.parseError || response.json === undefined)
+        return response.text;
+    return `${JSON.stringify(response.json, null, 2)}\n`;
+}
+export async function downloadHistory(options) {
+    const progress = options.onProgress ?? (() => { });
+    const emit = options.onProgressEvent ?? (() => { });
+    const config = resolveConfig(options.config);
+    const sleep = options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+    const now = options.now ?? Date.now;
+    const client = new BandaiApiClient(config, options.fetch, options.authToken, sleep, now, options.userAgent, options.signal);
+    const resumeFrom = options.resumeFrom;
+    if (resumeFrom && resumeFrom.schemaVersion !== 2) {
+        throw new Error("cannot resume: unsupported manifest schema version");
+    }
+    const generation = createGeneration(now(), resumeFrom?.generation ?? options.generation);
+    const generationRoot = `generations/${generation}`;
+    const deckRawPath = (eventID) => `${generationRoot}/raw/event-decks/${eventID}.json`;
+    const failures = [];
+    const listPages = [];
+    const events = new Map();
+    // Display-only labels from the list response. They stay out of the manifest
+    // (whose shape is a cross-repo contract); the raw list pages hold them.
+    const labels = new Map();
+    // Resuming continues the same generation: events whose steps already
+    // completed keep their files and are not requested again. Paths are rebuilt
+    // rather than trusted from the saved manifest, and failures are retried.
+    for (const saved of resumeFrom?.events ?? []) {
+        const id = numericID(saved.eventID);
+        if (!id)
+            continue;
+        events.set(id, {
+            eventID: id,
+            ...(saved.startAt ? { startAt: saved.startAt } : {}),
+            listGameTitleIDs: [...saved.listGameTitleIDs],
+            detailRaw: `${generationRoot}/raw/my-event-details/${id}.json`,
+            historyRaw: `${generationRoot}/raw/event-history/${id}.json`,
+            detailComplete: saved.detailComplete === true,
+            historyComplete: saved.historyComplete === true,
+            ...(saved.deck === "saved" || saved.deck === "none" ? { deck: saved.deck } : {}),
+            ...(saved.deckRaw ? { deckRaw: deckRawPath(id) } : {}),
+            ...(saved.deckFlags ? { deckFlags: saved.deckFlags } : {}),
+            source: SOURCE,
+        });
+    }
+    let fatalError;
+    // A user stop is a clean halt, not a failed request: it keeps the partial
+    // manifest (so the run can be resumed) and records no failure.
+    const cancelIfAborted = () => {
+        if (!options.signal?.aborted)
+            return false;
+        fatalError ??= new DownloadCancelledError();
+        return true;
+    };
+    const recordFailure = (failure) => {
+        failures.push(failure);
+    };
+    // Details are fetched newest-first so a cancelled run prioritizes recent
+    // events, while the manifest stays sorted ascending by event id.
+    const fetchOrderEvents = () => [...events.values()].sort((a, b) => {
+        const leftStart = a.startAt ? Date.parse(a.startAt) : Number.NaN;
+        const rightStart = b.startAt ? Date.parse(b.startAt) : Number.NaN;
+        if (Number.isFinite(leftStart) && Number.isFinite(rightStart) && leftStart !== rightStart) {
+            return rightStart - leftStart;
+        }
+        if (Number.isFinite(leftStart) && !Number.isFinite(rightStart))
+            return -1;
+        if (!Number.isFinite(leftStart) && Number.isFinite(rightStart))
+            return 1;
+        const left = Number(a.eventID);
+        const right = Number(b.eventID);
+        return right - left || b.eventID.localeCompare(a.eventID);
+    });
+    const orderedEvents = () => [...events.values()].sort((a, b) => {
+        const left = Number(a.eventID);
+        const right = Number(b.eventID);
+        return left - right || a.eventID.localeCompare(b.eventID);
+    });
+    // A null filter sends no game_title_id, so one paginated list covers every
+    // game. Explicit ids are queried and paginated one game at a time; events
+    // seen in more than one list are deduplicated by id below.
+    const gameIDs = config.gameTitleIDs === null
+        ? [null]
+        : [...config.gameTitleIDs].sort((a, b) => a - b);
+    const gameLabel = (gameTitleID) => gameTitleID === null ? "all games" : `game ${gameTitleID}`;
+    // The manifest is the only pointer into a run's artifacts. Write an
+    // incomplete manifest before the first request, then atomically republish it
+    // after every artifact so an interrupted run never advertises stale files as
+    // complete and no reader can mix generations.
+    const manifest = {
+        schemaVersion: 2,
+        generator: GENERATOR,
+        generation,
+        generatedAt: new Date(now()).toISOString(),
+        complete: false,
+        source: {
+            baseURL: config.baseUrl,
+            endpoints: [...HISTORY_ENDPOINTS],
+            apiSpecHash: BANDAI_API_SPEC_META.sourceHash,
+        },
+        config: {
+            gameTitleIDs: gameIDs.flatMap((id) => (id === null ? [] : [String(id)])),
+            selectedTab: config.selectedTab,
+            pastEventDisplayFlag: config.pastEventDisplayFlag,
+            pageLimit: config.pageLimit,
+            requestIntervalMs: config.requestIntervalMs,
+            timeoutMs: config.timeoutMs,
+            maxAttempts: config.maxAttempts,
+            fetchDecks: config.fetchDecks,
+        },
+        counts: {
+            events: 0,
+            detailsComplete: 0,
+            historiesComplete: 0,
+            decksSaved: 0,
+            failures: 0,
+        },
+        listPages: [],
+        events: [],
+        failures: [],
+    };
+    const writeManifest = async (final) => {
+        const currentEvents = orderedEvents();
+        manifest.generatedAt = new Date(now()).toISOString();
+        manifest.complete =
+            final &&
+                !fatalError &&
+                failures.length === 0 &&
+                currentEvents.every((event) => event.detailComplete && event.historyComplete && event.deck !== "failed");
+        manifest.counts = {
+            events: currentEvents.length,
+            detailsComplete: currentEvents.filter((event) => event.detailComplete).length,
+            historiesComplete: currentEvents.filter((event) => event.historyComplete).length,
+            decksSaved: currentEvents.filter((event) => event.deck === "saved").length,
+            failures: failures.length,
+        };
+        manifest.listPages = listPages;
+        manifest.events = currentEvents;
+        manifest.failures = failures;
+        await options.storage.writeText("manifest.json", `${JSON.stringify(manifest, null, 2)}\n`);
+        return currentEvents;
+    };
+    await writeManifest(false);
+    pageLoop: for (const gameTitleID of gameIDs) {
+        let offset = 0;
+        let pageIndex = 0;
+        let previousPageKey = null;
+        let total = null;
+        for (;;) {
+            if (cancelIfAborted())
+                break pageLoop;
+            if (pageIndex >= config.maxPages) {
+                fatalError = new PaginationStalledError(`my-event list for ${gameLabel(gameTitleID)} exceeded ${config.maxPages} pages`);
+                recordFailure({
+                    scope: "lists",
+                    ...(gameTitleID === null ? {} : { gameTitleID: String(gameTitleID) }),
+                    message: fatalError.message,
+                });
+                break pageLoop;
+            }
+            let response;
+            progress(`Fetching event list for ${gameLabel(gameTitleID)}, page ${pageIndex + 1} (offset ${offset})...`);
+            emit({
+                phase: "lists",
+                gameTitleID,
+                page: pageIndex + 1,
+                ...(total === null ? {} : { totalPages: Math.ceil(total / config.pageLimit) }),
+            });
+            try {
+                response = await client.listMyEvents(gameTitleID, offset);
+            }
+            catch (error) {
+                if (cancelIfAborted())
+                    break pageLoop;
+                fatalError = error instanceof Error ? error : new Error(String(error));
+                recordFailure({
+                    scope: "lists",
+                    ...(gameTitleID === null ? {} : { gameTitleID: String(gameTitleID) }),
+                    message: failureMessage(error),
+                });
+                break pageLoop;
+            }
+            const listFolder = gameTitleID === null ? "all" : `game-${gameTitleID}`;
+            const rawPath = `${generationRoot}/raw/my-events/${listFolder}/page-${pageIndex}.json`;
+            await options.storage.writeText(rawPath, formatResponse(response));
+            listPages.push({
+                gameTitleID: gameTitleID === null ? "" : String(gameTitleID),
+                offset,
+                limit: config.pageLimit,
+                raw: rawPath,
+                fetchedAt: new Date(now()).toISOString(),
+            });
+            let parsed;
+            try {
+                if (response.parseError)
+                    throw new Error(response.parseError);
+                parsed = listEvents(response.json);
+            }
+            catch (error) {
+                fatalError = error instanceof Error ? error : new Error(String(error));
+                recordFailure({
+                    scope: "lists",
+                    ...(gameTitleID === null ? {} : { gameTitleID: String(gameTitleID) }),
+                    message: failureMessage(error),
+                });
+                await writeManifest(false);
+                break pageLoop;
+            }
+            if (parsed.total !== null)
+                total = parsed.total;
+            const totalPages = total === null ? null : Math.ceil(total / config.pageLimit);
+            progress(`Downloaded event-list page ${pageIndex + 1}${totalPages === null ? " (total pages unknown)" : ` of ${totalPages}`} for ${gameLabel(gameTitleID)}: ${parsed.events.length} events.`);
+            if (parsed.events.length === 0) {
+                if (total === null || offset < total) {
+                    fatalError = new PaginationStalledError(`my-event list for ${gameLabel(gameTitleID)} returned an empty page at offset ${offset}${total === null ? "" : ` of ${total}`}`);
+                    recordFailure({
+                        scope: "lists",
+                        ...(gameTitleID === null ? {} : { gameTitleID: String(gameTitleID) }),
+                        message: fatalError.message,
+                    });
+                    await writeManifest(false);
+                    break pageLoop;
+                }
+                await writeManifest(false);
+                break;
+            }
+            const pageIds = [];
+            for (const rawEvent of parsed.events) {
+                const record = object(rawEvent);
+                const id = numericID(record?.id);
+                if (!id) {
+                    recordFailure({
+                        scope: "lists",
+                        ...(gameTitleID === null ? {} : { gameTitleID: String(gameTitleID) }),
+                        message: "my-event list returned an event without a usable id",
+                    });
+                    continue;
+                }
+                if (!labels.has(id)) {
+                    labels.set(id, {
+                        ...(typeof record?.event_series_title === "string" && record.event_series_title !== ""
+                            ? { eventName: record.event_series_title }
+                            : {}),
+                        ...(typeof record?.organizer_name === "string" && record.organizer_name !== ""
+                            ? { organizerName: record.organizer_name }
+                            : {}),
+                    });
+                }
+                pageIds.push(id);
+                // The record names its own game; the queried id is only a fallback for
+                // responses that omit game_title_id.
+                const recordGameTitleID = record ? eventGameTitleID(record) : null;
+                const listedGameTitleID = recordGameTitleID ?? (gameTitleID === null ? null : String(gameTitleID));
+                const existing = events.get(id);
+                if (existing) {
+                    if (listedGameTitleID !== null &&
+                        !existing.listGameTitleIDs.includes(listedGameTitleID)) {
+                        existing.listGameTitleIDs.push(listedGameTitleID);
+                        existing.listGameTitleIDs.sort();
+                    }
+                }
+                else {
+                    events.set(id, {
+                        eventID: id,
+                        ...(typeof record?.start_datetime === "string" &&
+                            Number.isFinite(Date.parse(record.start_datetime))
+                            ? { startAt: record.start_datetime }
+                            : {}),
+                        listGameTitleIDs: listedGameTitleID === null ? [] : [listedGameTitleID],
+                        detailRaw: `${generationRoot}/raw/my-event-details/${id}.json`,
+                        historyRaw: `${generationRoot}/raw/event-history/${id}.json`,
+                        detailComplete: false,
+                        historyComplete: false,
+                        source: SOURCE,
+                    });
+                }
+            }
+            await writeManifest(false);
+            offset += config.pageLimit;
+            pageIndex++;
+            if (total !== null && offset >= total)
+                break;
+            if (total === null && parsed.events.length < config.pageLimit)
+                break;
+            // A server that ignores the offset returns the same page again. Events
+            // already known (another game, or a resumed run) are normal, so only a
+            // page identical to the previous one counts as stalled.
+            const pageKey = pageIds.join(",");
+            const repeated = pageKey === previousPageKey;
+            previousPageKey = pageKey;
+            if (repeated && total !== null && offset < total) {
+                fatalError = new PaginationStalledError(`my-event list for ${gameLabel(gameTitleID)} stopped advancing at offset ${offset} of ${total}`);
+                recordFailure({
+                    scope: "lists",
+                    ...(gameTitleID === null ? {} : { gameTitleID: String(gameTitleID) }),
+                    message: fatalError.message,
+                });
+                break pageLoop;
+            }
+        }
+    }
+    const eventsToFetch = fetchOrderEvents();
+    if (!fatalError) {
+        eventLoop: for (const [eventIndex, event] of eventsToFetch.entries()) {
+            if (cancelIfAborted())
+                break eventLoop;
+            if (!event.detailComplete) {
+                progress(`Fetching event details for event ${event.eventID} (${eventIndex + 1} of ${eventsToFetch.length})...`);
+                emit({
+                    phase: "events",
+                    index: eventIndex + 1,
+                    total: eventsToFetch.length,
+                    eventID: event.eventID,
+                    ...(event.startAt ? { startAt: event.startAt } : {}),
+                    ...labels.get(event.eventID),
+                    step: "detail",
+                });
+                try {
+                    const detail = await client.getMyEvent(event.eventID);
+                    await options.storage.writeText(event.detailRaw, formatResponse(detail));
+                    if (detail.parseError)
+                        throw new Error(detail.parseError);
+                    requireDetail(detail.json, `my-event detail ${event.eventID}`);
+                    event.detailComplete = true;
+                }
+                catch (error) {
+                    if (cancelIfAborted())
+                        break eventLoop;
+                    recordFailure({
+                        scope: "detail",
+                        eventID: event.eventID,
+                        message: failureMessage(error),
+                    });
+                    if (error instanceof BandaiRequestError && error.auth) {
+                        fatalError = error;
+                    }
+                }
+                await writeManifest(false);
+                if (fatalError)
+                    break eventLoop;
+            }
+            if (!event.historyComplete) {
+                progress(`Fetching match history for event ${event.eventID} (${eventIndex + 1} of ${eventsToFetch.length})...`);
+                emit({
+                    phase: "events",
+                    index: eventIndex + 1,
+                    total: eventsToFetch.length,
+                    eventID: event.eventID,
+                    ...(event.startAt ? { startAt: event.startAt } : {}),
+                    ...labels.get(event.eventID),
+                    step: "history",
+                });
+                try {
+                    const history = await client.getEventHistory(event.eventID);
+                    await options.storage.writeText(event.historyRaw, formatResponse(history));
+                    if (history.parseError)
+                        throw new Error(history.parseError);
+                    requireHistory(history.json, `event history ${event.eventID}`);
+                    event.historyComplete = true;
+                }
+                catch (error) {
+                    if (cancelIfAborted())
+                        break eventLoop;
+                    recordFailure({
+                        scope: "history",
+                        eventID: event.eventID,
+                        message: failureMessage(error),
+                    });
+                    if (error instanceof BandaiRequestError && error.auth) {
+                        fatalError = error;
+                    }
+                }
+                await writeManifest(false);
+                if (fatalError)
+                    break eventLoop;
+            }
+            if (!config.fetchDecks || event.deck !== undefined)
+                continue;
+            progress(`Fetching registered deck for event ${event.eventID} (${eventIndex + 1} of ${eventsToFetch.length})...`);
+            emit({
+                phase: "events",
+                index: eventIndex + 1,
+                total: eventsToFetch.length,
+                eventID: event.eventID,
+                ...(event.startAt ? { startAt: event.startAt } : {}),
+                ...labels.get(event.eventID),
+                step: "deck",
+            });
+            try {
+                const deck = await client.getEventDeck(event.eventID);
+                if (deck.parseError)
+                    throw new Error(deck.parseError);
+                const flags = deckFlags(deck.json);
+                if (flags)
+                    event.deckFlags = flags;
+                const registered = hasRegisteredDeck(deck.json);
+                // Without registered_deck the body only lists the player's own
+                // unrelated decks, so it is normally dropped. The exception is a
+                // response that claims a registration (is_deck_register) yet carries
+                // no deck: keep it so that disagreement can be investigated.
+                if (registered || flags?.registered === true) {
+                    await options.storage.writeText(deckRawPath(event.eventID), formatResponse(deck));
+                    event.deckRaw = deckRawPath(event.eventID);
+                }
+                event.deck = registered ? "saved" : "none";
+            }
+            catch (error) {
+                if (cancelIfAborted())
+                    break eventLoop;
+                if (error instanceof BandaiRequestError &&
+                    error.status &&
+                    !error.auth &&
+                    !error.retryable &&
+                    error.status >= 400 &&
+                    error.status < 500) {
+                    // Most events do not collect decklists; the API answers those with
+                    // a client error. That is a fact about the event, not a failure.
+                    event.deck = "none";
+                }
+                else {
+                    event.deck = "failed";
+                    recordFailure({
+                        scope: "deck",
+                        eventID: event.eventID,
+                        message: failureMessage(error),
+                    });
+                    if (error instanceof BandaiRequestError && error.auth) {
+                        fatalError = error;
+                    }
+                }
+            }
+            await writeManifest(false);
+            if (fatalError)
+                break eventLoop;
+        }
+    }
+    await writeManifest(true);
+    emit({
+        phase: "done",
+        complete: manifest.complete,
+        failures: failures.length,
+    });
+    return { manifest, complete: manifest.complete, fatalError };
+}

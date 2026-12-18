@@ -1,0 +1,11 @@
+{
+  "extName": {
+    "message": "Bandai TCG+ History Downloader"
+  },
+  "extDescription": {
+    "message": "Download your Bandai TCG+ event history, match results and registered decklists as a zip. Nothing is uploaded."
+  },
+  "actionTitle": {
+    "message": "Download my Bandai TCG+ history"
+  }
+}

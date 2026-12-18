@@ -1,0 +1,11 @@
+{
+  "extName": {
+    "message": "Bandai TCG+ 履歴ダウンローダー"
+  },
+  "extDescription": {
+    "message": "Bandai TCG+ のイベント履歴、対戦結果、登録済みデッキリストを ZIP 形式でダウンロードします。アップロードはしません。"
+  },
+  "actionTitle": {
+    "message": "Bandai TCG+ の履歴をダウンロード"
+  }
+}
