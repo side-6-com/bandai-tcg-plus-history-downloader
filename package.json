@@ -1,6 +1,6 @@
 {
   "name": "bandai-tcg-api-downloader",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "engines": {
