@@ -1,7 +1,7 @@
-# v1.0.2
+# v1.1.0
 
-- Source commit: `9d940cdbe402bb5413a1c61439f494d85fb40490897da1e5814ee39e97ed216c`
-- Workflow run: https://github.com/side-6-com/bandai-tcg-plus-history-downloader/actions/runs/50364586524
+- Source commit: `fe7c9d02ceb4211abd5158adf8f144eda76c46be38964756261787b16a803741`
+- Workflow run: https://github.com/side-6-com/bandai-tcg-plus-history-downloader/actions/runs/50633268097
 - Toolchain: Node.js 26, pnpm 12.18.0
 - Archive checksums: see `SHA256SUMS`
 

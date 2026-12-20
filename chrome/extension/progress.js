@@ -5,6 +5,8 @@ export function stepLabel(step, t) {
             return t("stepDetail");
         case "history":
             return t("stepHistory");
+        case "standing":
+            return t("stepStanding");
         case "deck":
             return t("stepDeck");
     }

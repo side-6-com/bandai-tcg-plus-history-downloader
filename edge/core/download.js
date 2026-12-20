@@ -4,6 +4,14 @@ import { resolveConfig, HISTORY_ENDPOINTS } from "./types.js";
 const SOURCE = "bandai-tcg-plus";
 const GENERATOR = "bandai-tcg-api-importer/2";
 const GENERATION_SEGMENT = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+/**
+ * The two standings views, keyed by `is_bracket_single`: `swiss` is false
+ * (Swiss / round-robin), `bracket` is true (single elimination).
+ */
+const STANDING_VIEWS = [
+    { key: "swiss", isBracketSingle: false },
+    { key: "bracket", isBracketSingle: true },
+];
 function randomSuffix() {
     const crypto = globalThis.crypto;
     if (crypto?.getRandomValues) {
@@ -67,6 +75,10 @@ function requireHistory(payload, label) {
     }
     return success;
 }
+/** A 200 standings body carries `success`; an empty standings list is valid. */
+function requireStanding(payload, label) {
+    return requireSuccess(payload, label);
+}
 /** A registered deck is `success.registered_deck`; other 200s mean no deck
  * (the body then only lists the player's own unrelated decks). */
 function hasRegisteredDeck(payload) {
@@ -88,6 +100,12 @@ function deckFlags(payload) {
             : {}),
     };
     return Object.keys(flags).length > 0 ? flags : undefined;
+}
+/** `success.only_swiss` from a standing response: the event has no bracket. */
+function onlySwissStanding(payload) {
+    const root = object(payload);
+    const success = root && object(root.success);
+    return success?.only_swiss === true;
 }
 function listEvents(payload) {
     const success = requireSuccess(payload, "my-event list");
@@ -135,6 +153,23 @@ export async function downloadHistory(options) {
     const generation = createGeneration(now(), resumeFrom?.generation ?? options.generation);
     const generationRoot = `generations/${generation}`;
     const deckRawPath = (eventID) => `${generationRoot}/raw/event-decks/${eventID}.json`;
+    const standingRawPath = (eventID, view) => `${generationRoot}/raw/event-standings/${eventID}-${view}.json`;
+    // Resume keeps the views that already finished (saved or none) and retries
+    // the rest. Raw paths are rebuilt rather than trusted from the saved
+    // manifest, like every other artifact path.
+    const resumedStandings = (id, saved) => {
+        const standings = {};
+        for (const view of STANDING_VIEWS) {
+            const outcome = saved?.[view.key];
+            if (outcome?.status === "saved") {
+                standings[view.key] = { status: "saved", raw: standingRawPath(id, view.key) };
+            }
+            else if (outcome?.status === "none") {
+                standings[view.key] = { status: "none" };
+            }
+        }
+        return Object.keys(standings).length > 0 ? standings : undefined;
+    };
     const failures = [];
     const listPages = [];
     const events = new Map();
@@ -148,7 +183,7 @@ export async function downloadHistory(options) {
         const id = numericID(saved.eventID);
         if (!id)
             continue;
-        events.set(id, {
+        const event = {
             eventID: id,
             ...(saved.startAt ? { startAt: saved.startAt } : {}),
             listGameTitleIDs: [...saved.listGameTitleIDs],
@@ -160,7 +195,11 @@ export async function downloadHistory(options) {
             ...(saved.deckRaw ? { deckRaw: deckRawPath(id) } : {}),
             ...(saved.deckFlags ? { deckFlags: saved.deckFlags } : {}),
             source: SOURCE,
-        });
+        };
+        const standings = resumedStandings(id, saved.standings);
+        if (standings)
+            event.standings = standings;
+        events.set(id, event);
     }
     let fatalError;
     // A user stop is a clean halt, not a failed request: it keeps the partial
@@ -226,18 +265,27 @@ export async function downloadHistory(options) {
             timeoutMs: config.timeoutMs,
             maxAttempts: config.maxAttempts,
             fetchDecks: config.fetchDecks,
+            fetchStandings: config.fetchStandings,
         },
         counts: {
             events: 0,
             detailsComplete: 0,
             historiesComplete: 0,
             decksSaved: 0,
+            standingsSaved: 0,
             failures: 0,
         },
         listPages: [],
         events: [],
         failures: [],
     };
+    // A view that returned no standings is complete; one that failed (or was
+    // never requested because the run stopped) keeps the run incomplete.
+    const standingsComplete = (event) => !config.fetchStandings ||
+        STANDING_VIEWS.every((view) => {
+            const outcome = event.standings?.[view.key];
+            return outcome !== undefined && outcome.status !== "failed";
+        });
     const writeManifest = async (final) => {
         const currentEvents = orderedEvents();
         manifest.generatedAt = new Date(now()).toISOString();
@@ -245,12 +293,17 @@ export async function downloadHistory(options) {
             final &&
                 !fatalError &&
                 failures.length === 0 &&
-                currentEvents.every((event) => event.detailComplete && event.historyComplete && event.deck !== "failed");
+                currentEvents.every((event) => event.detailComplete &&
+                    event.historyComplete &&
+                    standingsComplete(event) &&
+                    event.deck !== "failed");
         manifest.counts = {
             events: currentEvents.length,
             detailsComplete: currentEvents.filter((event) => event.detailComplete).length,
             historiesComplete: currentEvents.filter((event) => event.historyComplete).length,
             decksSaved: currentEvents.filter((event) => event.deck === "saved").length,
+            standingsSaved: currentEvents.reduce((sum, event) => sum +
+                STANDING_VIEWS.filter((view) => event.standings?.[view.key]?.status === "saved").length, 0),
             failures: failures.length,
         };
         manifest.listPages = listPages;
@@ -492,6 +545,73 @@ export async function downloadHistory(options) {
                 await writeManifest(false);
                 if (fatalError)
                     break eventLoop;
+            }
+            if (config.fetchStandings) {
+                const standings = (event.standings ??= {});
+                // Set by a Swiss view that reports only_swiss: the event has no
+                // bracket, so the bracket request would only return a 400.
+                let swissOnly = false;
+                for (const view of STANDING_VIEWS) {
+                    const current = standings[view.key];
+                    if (current?.status === "saved" || current?.status === "none")
+                        continue;
+                    if (view.key === "bracket" && swissOnly) {
+                        standings.bracket = { status: "none" };
+                        await writeManifest(false);
+                        continue;
+                    }
+                    const viewLabel = view.isBracketSingle ? "bracket standings" : "standings";
+                    progress(`Fetching ${viewLabel} for event ${event.eventID} (${eventIndex + 1} of ${eventsToFetch.length})...`);
+                    emit({
+                        phase: "events",
+                        index: eventIndex + 1,
+                        total: eventsToFetch.length,
+                        eventID: event.eventID,
+                        ...(event.startAt ? { startAt: event.startAt } : {}),
+                        ...labels.get(event.eventID),
+                        step: "standing",
+                    });
+                    try {
+                        const standing = await client.getEventStanding(event.eventID, view.isBracketSingle);
+                        if (standing.parseError)
+                            throw new Error(standing.parseError);
+                        requireStanding(standing.json, `event standing ${event.eventID}`);
+                        const rawPath = standingRawPath(event.eventID, view.key);
+                        await options.storage.writeText(rawPath, formatResponse(standing));
+                        standings[view.key] = { status: "saved", raw: rawPath };
+                        if (view.key === "swiss")
+                            swissOnly = onlySwissStanding(standing.json);
+                    }
+                    catch (error) {
+                        if (cancelIfAborted())
+                            break eventLoop;
+                        if (error instanceof BandaiRequestError &&
+                            error.status &&
+                            !error.auth &&
+                            !error.retryable &&
+                            error.status >= 400 &&
+                            error.status < 500) {
+                            // The event has no standings for this view: before the first
+                            // round is paired, while the event is not active, or for a view
+                            // the event does not use. That is a fact, not a failure.
+                            standings[view.key] = { status: "none" };
+                        }
+                        else {
+                            standings[view.key] = { status: "failed" };
+                            recordFailure({
+                                scope: "standing",
+                                eventID: event.eventID,
+                                message: failureMessage(error),
+                            });
+                            if (error instanceof BandaiRequestError && error.auth) {
+                                fatalError = error;
+                            }
+                        }
+                    }
+                    await writeManifest(false);
+                    if (fatalError)
+                        break eventLoop;
+                }
             }
             if (!config.fetchDecks || event.deck !== undefined)
                 continue;

@@ -458,8 +458,8 @@ function handleProgress(progress) {
     }
     if (progress.phase === "events") {
         // Count finished events, plus the finished steps of the current one.
-        const stepsDone = { detail: 0, history: 1, deck: 2 }[progress.step];
-        setProgress(progress.index - 1 + stepsDone / 3, progress.total);
+        const stepsDone = { detail: 0, history: 1, standing: 2, deck: 3 }[progress.step];
+        setProgress(progress.index - 1 + stepsDone / 4, progress.total);
         bind(statusLine, () => eventStatusLine(progress, t));
         bind(eventDetail, () => eventDetailLine(progress));
         setStep(stepFetch, "active", () => `${progress.index} / ${progress.total}`);
@@ -873,6 +873,7 @@ function renderFailureList() {
         lists: t("stepList"),
         detail: t("stepDetail"),
         history: t("stepHistory"),
+        standing: t("stepStanding"),
         deck: t("stepDeck"),
     };
     const rows = listedFailures.slice(0, MAX_LISTED_FAILURES).map((failure) => {

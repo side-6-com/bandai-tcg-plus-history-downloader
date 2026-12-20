@@ -12,6 +12,7 @@ export const HISTORY_ENDPOINTS = [
     "/api/user/my/event/{eventID}",
     "/api/user/event/{eventID}/history",
     "/api/user/event/deck/{eventID}",
+    "/api/user/event/{eventID}/standing",
 ];
 export function resolveConfig(overrides = {}) {
     const gameTitleIDs = overrides.gameTitleIDs === undefined
@@ -50,5 +51,6 @@ export function resolveConfig(overrides = {}) {
         maxRetryAfterMs: overrides.maxRetryAfterMs ?? DEFAULT_MAX_RETRY_AFTER_MS,
         maxPages: overrides.maxPages ?? DEFAULT_MAX_PAGES,
         fetchDecks: overrides.fetchDecks ?? true,
+        fetchStandings: overrides.fetchStandings ?? true,
     };
 }
