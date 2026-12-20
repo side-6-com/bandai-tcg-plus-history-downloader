@@ -64,6 +64,16 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "The list request was refused. `validations` carries the machine-readable reason when Bandai provides one.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error400Response"
+                }
+              }
+            }
           }
         }
       }
@@ -83,6 +93,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UserMyEventGetResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The event detail was refused. `validations` carries the machine-readable reason (for example `match_not_found` with a code such as `ECEventStanding001`/`ECPairing001` for an event that has not gone active), which is what tells a not-yet-started event apart from one this account may not read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error400Response"
                 }
               }
             }
@@ -128,6 +148,41 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UserEventDeckGetResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/user/event/{eventID}/standing": {
+      "get": {
+        "operationId": "get_api_user_event_id_standing",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/eventIDPathParam"
+          },
+          {
+            "$ref": "#/components/parameters/isBracketSingleParam"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserEventStandingGetResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No standings yet; `validations.match_not_found` is `ECEventStanding001` before the first round is paired, and while the event is not active.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error400Response"
                 }
               }
             }
@@ -247,6 +302,14 @@
           "type": "integer"
         },
         "required": true
+      },
+      "isBracketSingleParam": {
+        "in": "query",
+        "name": "is_bracket_single",
+        "description": "Read the single-elimination bracket standings instead of the Swiss / round-robin standings. The app sends `false` while Swiss rounds run.",
+        "schema": {
+          "type": "boolean"
+        }
       }
     },
     "schemas": {
@@ -264,6 +327,36 @@
             ]
           }
         }
+      },
+      "Error400Response": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "integer"
+              },
+              "message": {
+                "type": "string"
+              },
+              "validations": {
+                "type": "object",
+                "description": "Machine-readable validation failures, keyed by field. Endpoints that have no data yet use `match_not_found` with a stable code such as `ECEventStanding001` or `ECPairing001`.",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ]
+          }
+        },
+        "required": [
+          "error"
+        ]
       },
       "UserMyEventGetResponse": {
         "type": "object",
@@ -643,6 +736,132 @@
                 "type": "boolean"
               },
               "can_change_deck": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      },
+      "UserEventStandingGetResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "integer"
+              },
+              "event": {
+                "type": "object",
+                "properties": {
+                  "rankings": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "rank": {
+                          "type": "integer"
+                        },
+                        "display_name": {
+                          "type": "string"
+                        },
+                        "win_count": {
+                          "type": "string",
+                          "pattern": "^\\d+$"
+                        },
+                        "lose_count": {
+                          "type": "string",
+                          "pattern": "^\\d+$"
+                        },
+                        "draw_count": {
+                          "type": "string",
+                          "pattern": "^\\d+$"
+                        },
+                        "match_point": {
+                          "type": "string",
+                          "pattern": "^\\d+$"
+                        },
+                        "game_win_percentage": {
+                          "type": "string",
+                          "pattern": "^\\d+(\\.\\d+)?%$"
+                        },
+                        "opp_match_win_percentage": {
+                          "type": "string",
+                          "pattern": "^\\d+(\\.\\d+)?%$"
+                        },
+                        "opp_game_win_percentage": {
+                          "type": "string",
+                          "pattern": "^\\d+(\\.\\d+)?%$"
+                        },
+                        "opp_opp_match_win_percentage": {
+                          "type": "string",
+                          "pattern": "^\\d+(\\.\\d+)?%$"
+                        },
+                        "users": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "player_name": {
+                                "type": "string"
+                              },
+                              "reading": {
+                                "type": "boolean"
+                              },
+                              "image_url": {
+                                "type": "string"
+                              },
+                              "membership_number": {
+                                "type": "string"
+                              },
+                              "is_member_data_hidden": {
+                                "type": "boolean"
+                              }
+                            }
+                          }
+                        },
+                        "group_no": {
+                          "type": "string"
+                        },
+                        "is_own_team": {
+                          "type": "boolean"
+                        },
+                        "users_count": {
+                          "type": "integer"
+                        },
+                        "is_user_data_hidden": {
+                          "type": "boolean"
+                        }
+                      }
+                    }
+                  },
+                  "round_no": {
+                    "type": "string"
+                  },
+                  "win_count": {
+                    "type": "integer"
+                  }
+                }
+              },
+              "use_percentage": {
+                "type": "boolean"
+              },
+              "is_best_of_one": {
+                "type": "boolean"
+              },
+              "not_finished_use_point_event_flg": {
+                "type": "boolean"
+              },
+              "only_swiss": {
+                "type": "boolean"
+              },
+              "only_bracket_single": {
+                "type": "boolean"
+              },
+              "is_battle_royale": {
                 "type": "boolean"
               }
             }
@@ -3323,6 +3542,12 @@
             "type": "boolean"
           },
           "is_penalty": {
+            "type": "boolean"
+          },
+          "is_full_without_alternate_winning": {
+            "type": "boolean"
+          },
+          "use_checkin_time_slot": {
             "type": "boolean"
           },
           "start_datetime_hidden_type": {

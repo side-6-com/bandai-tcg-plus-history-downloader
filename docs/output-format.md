@@ -13,6 +13,8 @@ extension) and the Go reader in side-6 (`apps/go-backend/parser/bandaihistory`).
       my-event-details/<eventID>.json
       event-history/<eventID>.json
       event-decks/<eventID>.json         (only for events with a registered deck)
+      event-standings/<eventID>-swiss.json    (is_bracket_single=false, when standings exist)
+      event-standings/<eventID>-bracket.json  (is_bracket_single=true, when standings exist)
 ```
 
 The browser extension wraps this same tree in a zip: the file is named
@@ -70,7 +72,7 @@ duplicate matches; `listGameTitleIDs` merges the games an event appeared under
 (from the record's `game_title_id`, falling back to the queried id). Older
 generations may remain on disk; they are unreferenced
 by the current manifest and are not read. `manifest.json` (schema version 2)
-records the generation, source base URL, the four endpoint paths, the generated
+records the generation, source base URL, the five endpoint paths, the generated
 TypeScript spec hash, the effective download configuration, each raw
 page/event path, completeness flags, and failures. It contains no credentials.
 `complete` is false when any list/detail/history request failed, a required
@@ -104,3 +106,37 @@ event whose registration is still open from one that never collected decks. Only
 `deck` and `deckRaw` are absent when decks were not requested, and
 `counts.decksSaved` counts `saved` events. These are additive fields; the
 manifest stays at schema version 2, and readers must ignore fields they do not know.
+
+## Standings
+
+Each event is also asked for both standings views of
+`GET /api/user/event/{eventID}/standing`:
+
+- `is_bracket_single=false` → `event-standings/<eventID>-swiss.json`
+- `is_bracket_single=true` → `event-standings/<eventID>-bracket.json`
+
+Skip both with `fetchStandings: false`. Each view is recorded per event in the
+manifest entry:
+
+```json
+"standings": {
+  "swiss": { "status": "saved", "raw": "generations/<generation>/raw/event-standings/1001-swiss.json" },
+  "bracket": { "status": "none" }
+}
+```
+
+- `saved`: the API returned standings; `raw` points at the saved response.
+- `none`: the event has no standings for that view. The API answers a 400 with
+  `validations.match_not_found` = `ECEventStanding001` before the first round is
+  paired and while the event is not active; an event that never used a bracket
+  (or never used Swiss) also has nothing in that view. The body is not saved and
+  this is not a failure.
+- `failed`: the request failed after retries (or returned malformed JSON); this
+  adds a `scope: "standing"` entry to `failures` and makes the run incomplete.
+
+Both views are requested for every event, except that when the Swiss view
+reports `success.only_swiss: true` the event has no bracket, so the bracket view
+is not requested and is recorded as `none`. An event with neither view is
+complete with two `none` entries. `counts.standingsSaved` counts saved views (so
+up to two per event). These are additive fields; the manifest stays at schema
+version 2, and readers must ignore fields they do not know.

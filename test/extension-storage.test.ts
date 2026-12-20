@@ -58,6 +58,14 @@ function fixtureFetch(): FetchLike {
       if (deck[1] === "1002") return jsonResponse(fixture("raw/event-decks/none.json"));
       return jsonResponse(JSON.stringify({ error: { code: 404 } }), 404);
     }
+    const standing = url.pathname.match(/^\/api\/user\/event\/(\d+)\/standing$/);
+    if (standing) {
+      if (standing[1] === "1001") {
+        const bracket = url.searchParams.get("is_bracket_single") === "true";
+        return jsonResponse(fixture(`raw/event-standings/${bracket ? "bracket" : "swiss"}.json`));
+      }
+      return jsonResponse(JSON.stringify({ error: { code: 400 } }), 400);
+    }
     throw new Error(`unmocked Bandai request: ${request.method} ${url.pathname}`);
   };
 }

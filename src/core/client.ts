@@ -171,6 +171,28 @@ export class BandaiApiClient {
     );
   }
 
+  /**
+   * One standings view. `isBracketSingle` false reads the Swiss / round-robin
+   * standings, true the single-elimination bracket.
+   */
+  getEventStanding(
+    eventID: string,
+    isBracketSingle: boolean,
+  ): Promise<RawHttpResponse> {
+    return this.send(
+      isBracketSingle ? "event bracket standing" : "event standing",
+      (signal) =>
+        this.api.GET("/api/user/event/{eventID}/standing", {
+          params: {
+            path: { eventID: Number(eventID) },
+            query: { is_bracket_single: isBracketSingle },
+          },
+          parseAs: "text",
+          signal,
+        }),
+    );
+  }
+
   private async send(
     label: string,
     call: (

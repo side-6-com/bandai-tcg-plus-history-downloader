@@ -1,7 +1,7 @@
 import type { DownloadProgress } from "../core/types";
 import type { Translate } from "./i18n";
 
-export type EventStep = "detail" | "history" | "deck";
+export type EventStep = "detail" | "history" | "standing" | "deck";
 
 /** Human label for the step the core is currently fetching. */
 export function stepLabel(step: EventStep, t: Translate): string {
@@ -10,6 +10,8 @@ export function stepLabel(step: EventStep, t: Translate): string {
       return t("stepDetail");
     case "history":
       return t("stepHistory");
+    case "standing":
+      return t("stepStanding");
     case "deck":
       return t("stepDeck");
   }

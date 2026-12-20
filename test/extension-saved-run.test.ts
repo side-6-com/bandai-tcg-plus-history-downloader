@@ -36,6 +36,7 @@ function fixtureFetch(failPaths: string[] = []): FetchLike {
     if (m) return json(fixture(`raw/event-history/${m[1]}.json`));
     m = url.pathname.match(/^\/api\/user\/event\/deck\/(\d+)$/);
     if (m) return m[1] === "1001" ? json(fixture("raw/event-decks/1001.json")) : json("{}", 404);
+    if (/^\/api\/user\/event\/\d+\/standing$/.test(url.pathname)) return json("{}", 404);
     throw new Error(`unmocked ${url.pathname}`);
   };
 }
@@ -236,6 +237,8 @@ describe("resuming when new events have appeared", () => {
     expect(after.manifest.counts.events).toBe(4);
     expect(calls.filter((p) => !p.startsWith("/api/user/my/event")).sort()).toEqual([
       "/api/user/event/1004/history",
+      "/api/user/event/1004/standing",
+      "/api/user/event/1004/standing",
       "/api/user/event/deck/1004",
     ]);
     expect(calls).toContain("/api/user/my/event/1004");

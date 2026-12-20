@@ -29,6 +29,7 @@ describe("progress formatting", () => {
   it("labels steps", () => {
     expect(stepLabel("detail", t)).toBe("event details");
     expect(stepLabel("history", t)).toBe("match history");
+    expect(stepLabel("standing", t)).toBe("standings");
     expect(stepLabel("deck", t)).toBe("decklist");
   });
 

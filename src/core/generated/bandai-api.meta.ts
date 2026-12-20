@@ -2,13 +2,14 @@
 export const BANDAI_API_SPEC_META = {
   "schemaVersion": 1,
   "source": "../bandai-tcg-go/client/api.yaml",
-  "sourceHash": "f71f3f70012633ce7cdd52a4cc2eea1baae40bc8c40cc9bf105d0ed1dd09d210",
+  "sourceHash": "3515ccb033d85db3a82768eeef08f667b90f3d11f287b89a502dee6f5b2f6884",
   "endpoints": [
     "/api/user/my/event",
     "/api/user/my/event/{eventID}",
     "/api/user/event/{eventID}/history",
-    "/api/user/event/deck/{eventID}"
+    "/api/user/event/deck/{eventID}",
+    "/api/user/event/{eventID}/standing"
   ],
-  "schemaCount": 24,
-  "parameterCount": 14
+  "schemaCount": 26,
+  "parameterCount": 15
 } as const;

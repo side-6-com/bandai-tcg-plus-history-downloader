@@ -71,6 +71,7 @@ describe("locale catalogs", () => {
         "privacyNot",
         "privacyOpponents",
         "privacySaved",
+        "privacyStandings",
         "privacyTeam",
         "privacyTitle",
         "privacyToken",

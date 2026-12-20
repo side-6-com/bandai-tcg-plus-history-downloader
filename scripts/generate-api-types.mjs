@@ -31,6 +31,7 @@ const KEEP_PATHS = [
   "/api/user/my/event/{eventID}",
   "/api/user/event/{eventID}/history",
   "/api/user/event/deck/{eventID}",
+  "/api/user/event/{eventID}/standing",
 ];
 
 function usage(message) {

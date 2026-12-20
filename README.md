@@ -5,8 +5,8 @@
 
 ## Overview
 
-A browser extension that saves your Bandai TCG+ event history, match results
-and decklists to a ZIP file on your computer
+A browser extension that saves your Bandai TCG+ event history, match results,
+standings and decklists to a ZIP file on your computer
 ([format](docs/output-format.md)).
 
 - **Private by default.** It reads your session from a signed-in Bandai TCG+

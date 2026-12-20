@@ -1,0 +1,41 @@
+{
+  "success": {
+    "code": 200,
+    "event": {
+      "round_no": "2",
+      "win_count": 2,
+      "rankings": [
+        {
+          "id": 9001,
+          "rank": 1,
+          "display_name": "Fixture Player",
+          "win_count": "2",
+          "lose_count": "0",
+          "draw_count": "0",
+          "match_point": "6",
+          "game_win_percentage": "100.0",
+          "opp_match_win_percentage": "50.0",
+          "opp_game_win_percentage": "50.0",
+          "opp_opp_match_win_percentage": "50.0",
+          "users": [
+            {
+              "player_name": "Fixture Player",
+              "reading": false,
+              "is_member_data_hidden": false,
+              "membership_number": "0000000001"
+            }
+          ],
+          "group_no": "1",
+          "is_own_team": true,
+          "users_count": 1,
+          "is_user_data_hidden": false
+        }
+      ]
+    },
+    "use_percentage": false,
+    "is_best_of_one": false,
+    "only_swiss": true,
+    "only_bracket_single": false,
+    "is_battle_royale": false
+  }
+}

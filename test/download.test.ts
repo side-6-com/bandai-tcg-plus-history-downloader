@@ -67,6 +67,33 @@ function fixtureFetch(calls: Request[] = []): FetchLike {
       if (deck[1] === "1004") return jsonResponse(fixture("raw/event-decks/claimed-registered.json"));
       return jsonResponse(JSON.stringify({ error: { code: 404 } }), 404);
     }
+    const standing = url.pathname.match(/^\/api\/user\/event\/(\d+)\/standing$/);
+    if (standing) {
+      const bracket = url.searchParams.get("is_bracket_single") === "true";
+      // 1001 has both views, 1002 only Swiss, 1003 only a bracket, 1004 neither.
+      const hasView =
+        standing[1] === "1001" ||
+        (standing[1] === "1002" && !bracket) ||
+        (standing[1] === "1003" && bracket);
+      if (hasView) {
+        // 1002 is a Swiss-only event: its Swiss view says so, so the
+        // extension must not ask for the bracket view.
+        if (standing[1] === "1002" && !bracket) {
+          return jsonResponse(fixture("raw/event-standings/swiss-only.json"));
+        }
+        return jsonResponse(fixture(`raw/event-standings/${bracket ? "bracket" : "swiss"}.json`));
+      }
+      return jsonResponse(
+        JSON.stringify({
+          error: {
+            code: 400,
+            message: "no standings",
+            validations: { match_not_found: "ECEventStanding001" },
+          },
+        }),
+        400,
+      );
+    }
     throw new Error(`unmocked Bandai request: ${request.method} ${url.pathname}`);
   };
 }
@@ -213,7 +240,7 @@ describe("downloadHistory", () => {
     // at the newest one.
     expect(storage.files.has("generations/run-1/raw/event-history/1001.json")).toBe(true);
     expect(storage.files.has("generations/run-2/raw/event-history/1001.json")).toBe(true);
-    expect(storage.files.size).toBe(25);
+    expect(storage.files.size).toBe(33);
   });
 
   it("honours repeatable game ids and tab/past overrides", async () => {
@@ -599,9 +626,11 @@ describe("generated contract", () => {
       "/api/user/my/event/{eventID}",
       "/api/user/event/{eventID}/history",
       "/api/user/event/deck/{eventID}",
+      "/api/user/event/{eventID}/standing",
     ]);
     expect(spec.components.schemas.UserEventDeckGetResponse).toBeDefined();
     expect(spec.components.schemas.UserEventHistoryGetResponse).toBeDefined();
+    expect(spec.components.schemas.UserEventStandingGetResponse).toBeDefined();
     expect(spec.components.schemas.UserMyEventGetResponse).toBeDefined();
     expect(spec.components.schemas.UserMyEventListSuccessResponse).toBeDefined();
     expect(spec.components.schemas.UserEventListSuccessResponse).toBeUndefined();
@@ -650,7 +679,9 @@ describe("userAgent and structured progress", () => {
     expect(indexes[0]).toBe(1);
     expect(indexes.at(-1)).toBe(steps[0].total);
     expect([...indexes].sort((a, b) => a - b)).toEqual(indexes);
-    expect(new Set(steps.map((e) => e.step))).toEqual(new Set(["detail", "history", "deck"]));
+    expect(new Set(steps.map((e) => e.step))).toEqual(
+      new Set(["detail", "history", "standing", "deck"]),
+    );
     expect(events.at(-1)).toEqual({ phase: "done", complete: result.complete, failures: 0 });
   });
 });
@@ -723,6 +754,145 @@ describe("registered decklists", () => {
     expect(calls.some((c) => new URL(c.url).pathname.includes("/event/deck/"))).toBe(false);
     expect(result.manifest.events.every((e) => e.deck === undefined)).toBe(true);
     expect(result.manifest.counts.decksSaved).toBe(0);
+  });
+});
+
+describe("standings", () => {
+  it("fetches both views for every event and records saved or none", async () => {
+    const calls: Request[] = [];
+    const storage = new MemoryStorage();
+    const result = await downloadHistory({
+      ...baseOptions,
+      fetch: fixtureFetch(calls),
+      storage,
+    });
+
+    expect(result.complete).toBe(true);
+    expect(result.manifest.config.fetchStandings).toBe(true);
+
+    // One request per view per event, with the flag explicit both ways.
+    const standingCalls = calls
+      .map((call) => new URL(call.url))
+      .filter((url) => url.pathname.endsWith("/standing"));
+    // Four events, two views each, minus 1002's bracket: its Swiss view says
+    // only_swiss, so the bracket view is never requested.
+    expect(standingCalls).toHaveLength(7);
+    expect(
+      standingCalls.some(
+        (url) =>
+          url.pathname === "/api/user/event/1002/standing" &&
+          url.searchParams.get("is_bracket_single") === "true",
+      ),
+    ).toBe(false);
+    expect(new Set(standingCalls.map((url) => url.searchParams.get("is_bracket_single")))).toEqual(
+      new Set(["true", "false"]),
+    );
+
+    const byID = new Map(result.manifest.events.map((e) => [e.eventID, e]));
+    const raw = (id: string, view: string) =>
+      `generations/fixture-run/raw/event-standings/${id}-${view}.json`;
+    expect(byID.get("1001")?.standings).toEqual({
+      swiss: { status: "saved", raw: raw("1001", "swiss") },
+      bracket: { status: "saved", raw: raw("1001", "bracket") },
+    });
+    expect(byID.get("1002")?.standings).toEqual({
+      swiss: { status: "saved", raw: raw("1002", "swiss") },
+      bracket: { status: "none" },
+    });
+    expect(byID.get("1003")?.standings).toEqual({
+      swiss: { status: "none" },
+      bracket: { status: "saved", raw: raw("1003", "bracket") },
+    });
+    expect(byID.get("1004")?.standings).toEqual({
+      swiss: { status: "none" },
+      bracket: { status: "none" },
+    });
+    expect(result.manifest.counts.standingsSaved).toBe(4);
+    // A view with no standings saves nothing.
+    expect(storage.files.has(raw("1002", "bracket"))).toBe(false);
+    expect(storage.files.has(raw("1004", "swiss"))).toBe(false);
+    const saved = storage.files.get(raw("1001", "swiss"))!;
+    expect(JSON.parse(saved).success.event.round_no).toBe("3");
+  });
+
+  it("marks the run incomplete when a standing request fails", async () => {
+    const inner = fixtureFetch();
+    const fetchImpl: FetchLike = async (request) => {
+      const url = new URL(request.url);
+      if (
+        url.pathname === "/api/user/event/1001/standing" &&
+        url.searchParams.get("is_bracket_single") === "true"
+      ) {
+        return jsonResponse("{}", 500);
+      }
+      return inner(request);
+    };
+    const result = await downloadHistory({
+      ...baseOptions,
+      fetch: fetchImpl,
+      storage: new MemoryStorage(),
+      config: { requestIntervalMs: 0, maxAttempts: 1 },
+    });
+
+    expect(result.complete).toBe(false);
+    expect(result.manifest.failures).toEqual([
+      expect.objectContaining({ scope: "standing", eventID: "1001" }),
+    ]);
+    const event = result.manifest.events.find((e) => e.eventID === "1001");
+    expect(event?.standings?.swiss?.status).toBe("saved");
+    expect(event?.standings?.bracket?.status).toBe("failed");
+  });
+
+  it("retries only the view that failed when resumed", async () => {
+    const inner = fixtureFetch();
+    const storage = new MemoryStorage();
+    const first = await downloadHistory({
+      ...baseOptions,
+      fetch: async (request) => {
+        const url = new URL(request.url);
+        if (
+          url.pathname === "/api/user/event/1001/standing" &&
+          url.searchParams.get("is_bracket_single") === "true"
+        ) {
+          return jsonResponse("{}", 500);
+        }
+        return inner(request);
+      },
+      storage,
+      config: { requestIntervalMs: 0, maxAttempts: 1 },
+    });
+    expect(first.complete).toBe(false);
+
+    const calls: Request[] = [];
+    const second = await downloadHistory({
+      ...baseOptions,
+      fetch: fixtureFetch(calls),
+      storage,
+      resumeFrom: JSON.parse(storage.files.get("manifest.json")!),
+    });
+
+    expect(second.complete).toBe(true);
+    const retried = calls
+      .map((call) => new URL(call.url))
+      .filter((url) => url.pathname.endsWith("/standing"));
+    expect(retried).toHaveLength(1);
+    expect(retried[0].pathname).toBe("/api/user/event/1001/standing");
+    expect(retried[0].searchParams.get("is_bracket_single")).toBe("true");
+  });
+
+  it("does not request standings when fetchStandings is false", async () => {
+    const calls: Request[] = [];
+    const result = await downloadHistory({
+      ...baseOptions,
+      fetch: fixtureFetch(calls),
+      storage: new MemoryStorage(),
+      config: { requestIntervalMs: 0, fetchStandings: false },
+    });
+
+    expect(result.complete).toBe(true);
+    expect(calls.some((call) => new URL(call.url).pathname.endsWith("/standing"))).toBe(false);
+    expect(result.manifest.events.every((event) => event.standings === undefined)).toBe(true);
+    expect(result.manifest.counts.standingsSaved).toBe(0);
   });
 });
 

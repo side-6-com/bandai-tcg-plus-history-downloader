@@ -13,6 +13,7 @@ export const HISTORY_ENDPOINTS = [
   "/api/user/my/event/{eventID}",
   "/api/user/event/{eventID}/history",
   "/api/user/event/deck/{eventID}",
+  "/api/user/event/{eventID}/standing",
 ] as const;
 
 export type PastEventDisplayFlag = "0" | "1";
@@ -34,6 +35,8 @@ export interface ImporterConfig {
   maxPages: number;
   /** Also fetch each event's registered decklist (most events have none). */
   fetchDecks: boolean;
+  /** Also fetch both standings views (Swiss and single-elimination bracket). */
+  fetchStandings: boolean;
 }
 
 export interface ConfigOverrides extends Partial<
@@ -83,6 +86,7 @@ export function resolveConfig(overrides: ConfigOverrides = {}): ImporterConfig {
     maxRetryAfterMs: overrides.maxRetryAfterMs ?? DEFAULT_MAX_RETRY_AFTER_MS,
     maxPages: overrides.maxPages ?? DEFAULT_MAX_PAGES,
     fetchDecks: overrides.fetchDecks ?? true,
+    fetchStandings: overrides.fetchStandings ?? true,
   };
 }
 
@@ -158,7 +162,7 @@ export type DownloadProgress =
       eventName?: string;
       /** From the event list: the organizer (store) name. */
       organizerName?: string;
-      step: "detail" | "history" | "deck";
+      step: "detail" | "history" | "standing" | "deck";
     }
   | { phase: "done"; complete: boolean; failures: number };
 
@@ -172,7 +176,7 @@ export interface RawHttpResponse {
 }
 
 export interface FetchFailure {
-  scope: "lists" | "detail" | "history" | "deck";
+  scope: "lists" | "detail" | "history" | "standing" | "deck";
   eventID?: string;
   gameTitleID?: string;
   status?: number;
@@ -188,6 +192,18 @@ export interface ManifestListPage {
   fetchedAt: string;
 }
 
+/**
+ * One standings view. "saved": the API returned standings and raw points at
+ * the response. "none": the event has no standings for this view (typically a
+ * 400 with `ECEventStanding001` before the first round is paired, or a view
+ * the event does not use). "failed": the request failed and the run is
+ * incomplete.
+ */
+export interface ManifestStanding {
+  status: "saved" | "none" | "failed";
+  raw?: string;
+}
+
 export interface ManifestEvent {
   eventID: string;
   startAt?: string;
@@ -196,6 +212,15 @@ export interface ManifestEvent {
   historyRaw: string;
   detailComplete: boolean;
   historyComplete: boolean;
+  /**
+   * Both standings views, keyed by `is_bracket_single`: `swiss` is `false`,
+   * `bracket` is `true`. Absent when standings were not requested. Each view is
+   * requested once per event; a 4xx with no standings is "none", not a failure.
+   */
+  standings?: {
+    swiss?: ManifestStanding;
+    bracket?: ManifestStanding;
+  };
   /**
    * Registered decklist. Absent when decks were not requested. "saved": the
    * event has a registered deck and deckRaw points at it. "none": the event
@@ -234,6 +259,7 @@ export interface HistoryManifest {
     timeoutMs: number;
     maxAttempts: number;
     fetchDecks: boolean;
+    fetchStandings: boolean;
   };
   counts: {
     events: number;
@@ -241,6 +267,8 @@ export interface HistoryManifest {
     historiesComplete: number;
     /** Events with a saved decklist. Absent in manifests from older runs. */
     decksSaved: number;
+    /** Saved standings responses (one per view). Absent in older runs. */
+    standingsSaved: number;
     failures: number;
   };
   listPages: ManifestListPage[];

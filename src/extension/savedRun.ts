@@ -186,8 +186,21 @@ export function summarizeSavedRun(files: Map<string, string>): SavedRunSummary |
   ) {
     return null;
   }
+  // Manifests from before standings were fetched have no standings field;
+  // those stay complete. A new run is complete only when every view it
+  // attempted saved or found nothing.
+  const standingsOk = (event: HistoryManifest["events"][number]): boolean =>
+    event.standings === undefined ||
+    (event.standings.swiss !== undefined &&
+      event.standings.swiss.status !== "failed" &&
+      event.standings.bracket !== undefined &&
+      event.standings.bracket.status !== "failed");
   const eventsComplete = manifest.events.filter(
-    (event) => event.detailComplete && event.historyComplete && event.deck !== undefined,
+    (event) =>
+      event.detailComplete &&
+      event.historyComplete &&
+      standingsOk(event) &&
+      event.deck !== undefined,
   ).length;
   return {
     manifest,
