@@ -14,6 +14,14 @@ export const HISTORY_ENDPOINTS = [
     "/api/user/event/deck/{eventID}",
     "/api/user/event/{eventID}/standing",
 ];
+/**
+ * Export-root file holding one NDJSON line per request that failed after its
+ * retries. It sits outside `generations/`, like the token file, so no reader
+ * mistakes it for a Bandai response. It is investigation material, not archive
+ * data: the Go collector ignores it and the importer copies it into the data
+ * repo's own log.
+ */
+export const ERROR_LOG_FILE_NAME = "bandai-history-errors.ndjson";
 export function resolveConfig(overrides = {}) {
     const gameTitleIDs = overrides.gameTitleIDs === undefined
         ? null

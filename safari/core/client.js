@@ -3,6 +3,8 @@ export class BandaiRequestError extends Error {
     status;
     retryable;
     auth;
+    /** The response contained the session token; the run must stop. */
+    tokenEcho;
     scope;
     constructor(message, options = {}) {
         super(message, { cause: options.cause });
@@ -10,13 +12,8 @@ export class BandaiRequestError extends Error {
         this.status = options.status;
         this.retryable = options.retryable ?? false;
         this.auth = options.auth ?? false;
+        this.tokenEcho = options.tokenEcho ?? false;
         this.scope = options.scope ?? "request";
-    }
-}
-export class PaginationStalledError extends Error {
-    constructor(message) {
-        super(message);
-        this.name = "PaginationStalledError";
     }
 }
 /** The caller aborted the run; not a failure of the API or the account. */
@@ -161,7 +158,7 @@ export class BandaiApiClient {
                 if (this.signal?.aborted)
                     throw new DownloadCancelledError();
                 if (attempt < this.config.maxAttempts) {
-                    await this.sleep(this.retryDelay(null));
+                    await this.sleep(this.retryDelay(attempt, null));
                     continue;
                 }
                 throw new BandaiRequestError(`${label} failed after ${attempt} attempts: ${errorMessage(error)}`, { retryable: true, scope: label, cause: error });
@@ -188,14 +185,14 @@ export class BandaiApiClient {
                 if (!error.retryable || attempt >= this.config.maxAttempts)
                     throw error;
                 const retryAfter = parseRetryAfter(response.headers.get("Retry-After"), this.now());
-                await this.sleep(this.retryDelay(retryAfter));
+                await this.sleep(this.retryDelay(attempt, retryAfter));
                 continue;
             }
             // A response that echoes the credential must never reach storage. The
             // extension's storage checks every write too; checking here stops the run
             // before a list page or event file can be created.
             if (containsToken(text, this.authToken)) {
-                throw new BandaiRequestError(`${label} echoed the session token; refusing the response`, { auth: true, scope: label });
+                throw new BandaiRequestError(`${label} echoed the session token; refusing the response`, { auth: true, tokenEcho: true, scope: label });
             }
             let json;
             let parseError;
@@ -245,9 +242,15 @@ export class BandaiApiClient {
             });
         });
     }
-    retryDelay(retryAfterMs) {
-        const bounded = Math.min(retryAfterMs ?? 0, this.config.maxRetryAfterMs);
-        return Math.max(this.config.requestIntervalMs, bounded);
+    /**
+     * Delay before retry number `attempt + 1`: exponential backoff starting at
+     * the request interval (1×, 2×, 4×…) capped at maxRetryAfterMs, never below
+     * the interval, and never shorter than a server Retry-After (also capped).
+     */
+    retryDelay(attempt, retryAfterMs) {
+        const backoff = Math.min(this.config.requestIntervalMs * 2 ** (attempt - 1), this.config.maxRetryAfterMs);
+        const retryAfter = Math.min(retryAfterMs ?? 0, this.config.maxRetryAfterMs);
+        return Math.max(this.config.requestIntervalMs, backoff, retryAfter);
     }
     async waitForSlot() {
         const elapsed = this.now() - this.state.lastRequestAt;

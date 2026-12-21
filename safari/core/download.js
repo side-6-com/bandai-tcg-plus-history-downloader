@@ -1,6 +1,6 @@
-import { BandaiApiClient, BandaiRequestError, DownloadCancelledError, PaginationStalledError, errorMessage, } from "./client.js";
+import { BandaiApiClient, BandaiRequestError, DownloadCancelledError, errorMessage, } from "./client.js";
 import { BANDAI_API_SPEC_META } from "./generated/bandai-api.meta.js";
-import { resolveConfig, HISTORY_ENDPOINTS } from "./types.js";
+import { resolveConfig, ERROR_LOG_FILE_NAME, HISTORY_ENDPOINTS } from "./types.js";
 const SOURCE = "bandai-tcg-plus";
 const GENERATOR = "bandai-tcg-api-importer/2";
 const GENERATION_SEGMENT = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
@@ -12,6 +12,14 @@ const STANDING_VIEWS = [
     { key: "swiss", isBracketSingle: false },
     { key: "bracket", isBracketSingle: true },
 ];
+/** The endpoint each failure scope requested, for the error log. */
+const SCOPE_ENDPOINTS = {
+    lists: "/api/user/my/event",
+    detail: "/api/user/my/event/{eventID}",
+    history: "/api/user/event/{eventID}/history",
+    standing: "/api/user/event/{eventID}/standing",
+    deck: "/api/user/event/deck/{eventID}",
+};
 function randomSuffix() {
     const crypto = globalThis.crypto;
     if (crypto?.getRandomValues) {
@@ -171,6 +179,7 @@ export async function downloadHistory(options) {
         return Object.keys(standings).length > 0 ? standings : undefined;
     };
     const failures = [];
+    const downloadErrors = [];
     const listPages = [];
     const events = new Map();
     // Display-only labels from the list response. They stay out of the manifest
@@ -210,8 +219,18 @@ export async function downloadHistory(options) {
         fatalError ??= new DownloadCancelledError();
         return true;
     };
-    const recordFailure = (failure) => {
-        failures.push(failure);
+    const recordFailure = (failure, error) => {
+        const status = error instanceof BandaiRequestError ? error.status : undefined;
+        const entry = status === undefined ? failure : { ...failure, status };
+        failures.push(entry);
+        downloadErrors.push({
+            at: new Date(now()).toISOString(),
+            membership: options.membershipNumber ?? "unknown",
+            ...(failure.eventID ? { event: failure.eventID } : {}),
+            endpoint: SCOPE_ENDPOINTS[failure.scope],
+            ...(status === undefined ? {} : { status }),
+            error: failure.message,
+        });
     };
     // Details are fetched newest-first so a cancelled run prioritizes recent
     // events, while the manifest stays sorted ascending by event id.
@@ -322,13 +341,12 @@ export async function downloadHistory(options) {
             if (cancelIfAborted())
                 break pageLoop;
             if (pageIndex >= config.maxPages) {
-                fatalError = new PaginationStalledError(`my-event list for ${gameLabel(gameTitleID)} exceeded ${config.maxPages} pages`);
                 recordFailure({
                     scope: "lists",
                     ...(gameTitleID === null ? {} : { gameTitleID: String(gameTitleID) }),
-                    message: fatalError.message,
+                    message: `my-event list for ${gameLabel(gameTitleID)} exceeded ${config.maxPages} pages`,
                 });
-                break pageLoop;
+                break;
             }
             let response;
             progress(`Fetching event list for ${gameLabel(gameTitleID)}, page ${pageIndex + 1} (offset ${offset})...`);
@@ -344,13 +362,16 @@ export async function downloadHistory(options) {
             catch (error) {
                 if (cancelIfAborted())
                     break pageLoop;
-                fatalError = error instanceof Error ? error : new Error(String(error));
                 recordFailure({
                     scope: "lists",
                     ...(gameTitleID === null ? {} : { gameTitleID: String(gameTitleID) }),
                     message: failureMessage(error),
-                });
-                break pageLoop;
+                }, error);
+                if (error instanceof BandaiRequestError && error.tokenEcho) {
+                    fatalError = error;
+                    break pageLoop;
+                }
+                break;
             }
             const listFolder = gameTitleID === null ? "all" : `game-${gameTitleID}`;
             const rawPath = `${generationRoot}/raw/my-events/${listFolder}/page-${pageIndex}.json`;
@@ -369,14 +390,13 @@ export async function downloadHistory(options) {
                 parsed = listEvents(response.json);
             }
             catch (error) {
-                fatalError = error instanceof Error ? error : new Error(String(error));
                 recordFailure({
                     scope: "lists",
                     ...(gameTitleID === null ? {} : { gameTitleID: String(gameTitleID) }),
                     message: failureMessage(error),
-                });
+                }, error);
                 await writeManifest(false);
-                break pageLoop;
+                break;
             }
             if (parsed.total !== null)
                 total = parsed.total;
@@ -384,14 +404,13 @@ export async function downloadHistory(options) {
             progress(`Downloaded event-list page ${pageIndex + 1}${totalPages === null ? " (total pages unknown)" : ` of ${totalPages}`} for ${gameLabel(gameTitleID)}: ${parsed.events.length} events.`);
             if (parsed.events.length === 0) {
                 if (total === null || offset < total) {
-                    fatalError = new PaginationStalledError(`my-event list for ${gameLabel(gameTitleID)} returned an empty page at offset ${offset}${total === null ? "" : ` of ${total}`}`);
                     recordFailure({
                         scope: "lists",
                         ...(gameTitleID === null ? {} : { gameTitleID: String(gameTitleID) }),
-                        message: fatalError.message,
+                        message: `my-event list for ${gameLabel(gameTitleID)} returned an empty page at offset ${offset}${total === null ? "" : ` of ${total}`}`,
                     });
                     await writeManifest(false);
-                    break pageLoop;
+                    break;
                 }
                 await writeManifest(false);
                 break;
@@ -461,13 +480,12 @@ export async function downloadHistory(options) {
             const repeated = pageKey === previousPageKey;
             previousPageKey = pageKey;
             if (repeated && total !== null && offset < total) {
-                fatalError = new PaginationStalledError(`my-event list for ${gameLabel(gameTitleID)} stopped advancing at offset ${offset} of ${total}`);
                 recordFailure({
                     scope: "lists",
                     ...(gameTitleID === null ? {} : { gameTitleID: String(gameTitleID) }),
-                    message: fatalError.message,
+                    message: `my-event list for ${gameLabel(gameTitleID)} stopped advancing at offset ${offset} of ${total}`,
                 });
-                break pageLoop;
+                break;
             }
         }
     }
@@ -502,8 +520,8 @@ export async function downloadHistory(options) {
                         scope: "detail",
                         eventID: event.eventID,
                         message: failureMessage(error),
-                    });
-                    if (error instanceof BandaiRequestError && error.auth) {
+                    }, error);
+                    if (error instanceof BandaiRequestError && error.tokenEcho) {
                         fatalError = error;
                     }
                 }
@@ -537,8 +555,8 @@ export async function downloadHistory(options) {
                         scope: "history",
                         eventID: event.eventID,
                         message: failureMessage(error),
-                    });
-                    if (error instanceof BandaiRequestError && error.auth) {
+                    }, error);
+                    if (error instanceof BandaiRequestError && error.tokenEcho) {
                         fatalError = error;
                     }
                 }
@@ -602,8 +620,8 @@ export async function downloadHistory(options) {
                                 scope: "standing",
                                 eventID: event.eventID,
                                 message: failureMessage(error),
-                            });
-                            if (error instanceof BandaiRequestError && error.auth) {
+                            }, error);
+                            if (error instanceof BandaiRequestError && error.tokenEcho) {
                                 fatalError = error;
                             }
                         }
@@ -662,8 +680,8 @@ export async function downloadHistory(options) {
                         scope: "deck",
                         eventID: event.eventID,
                         message: failureMessage(error),
-                    });
-                    if (error instanceof BandaiRequestError && error.auth) {
+                    }, error);
+                    if (error instanceof BandaiRequestError && error.tokenEcho) {
                         fatalError = error;
                     }
                 }
@@ -672,6 +690,12 @@ export async function downloadHistory(options) {
             if (fatalError)
                 break eventLoop;
         }
+    }
+    // The error log travels with the archive: one line per failed request, in
+    // the same shape the Go sync writes to the data repo. Written before the
+    // final manifest so a reader of the zip sees both.
+    if (downloadErrors.length > 0) {
+        await options.storage.writeText(ERROR_LOG_FILE_NAME, downloadErrors.map((entry) => `${JSON.stringify(entry)}\n`).join(""));
     }
     await writeManifest(true);
     emit({
