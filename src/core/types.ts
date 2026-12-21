@@ -16,6 +16,30 @@ export const HISTORY_ENDPOINTS = [
   "/api/user/event/{eventID}/standing",
 ] as const;
 
+/**
+ * Export-root file holding one NDJSON line per request that failed after its
+ * retries. It sits outside `generations/`, like the token file, so no reader
+ * mistakes it for a Bandai response. It is investigation material, not archive
+ * data: the Go collector ignores it and the importer copies it into the data
+ * repo's own log.
+ */
+export const ERROR_LOG_FILE_NAME = "bandai-history-errors.ndjson";
+
+/**
+ * One line of {@link ERROR_LOG_FILE_NAME}, the cross-repo contract with the Go
+ * `bandaihistorysync.HistoryError`. `membership` is "unknown" when the caller
+ * had no account context, and `status` is present only when an HTTP response
+ * arrived. It never holds a token or a response body.
+ */
+export interface DownloadErrorEntry {
+  at: string;
+  membership: string;
+  event?: string;
+  endpoint: string;
+  status?: number;
+  error: string;
+}
+
 export type PastEventDisplayFlag = "0" | "1";
 
 export interface ImporterConfig {
@@ -111,6 +135,11 @@ export interface DownloadOptions {
   storage: HistoryStorage;
   /** Passed to X-Authentication exactly as supplied. Never read from storage. */
   authToken: string;
+  /**
+   * The signed-in account's membership number, recorded in the error log. A
+   * caller with no account context omits it and the log records "unknown".
+   */
+  membershipNumber?: string;
   /** Optional human-readable progress output. */
   onProgress?: (message: string) => void;
   /** Structured progress for UIs; emitted at the same points as onProgress. */
@@ -279,6 +308,6 @@ export interface HistoryManifest {
 export interface DownloadResult {
   manifest: HistoryManifest;
   complete: boolean;
-  /** Present when a request could not continue (auth stop or list failure). */
+  /** Present when the run was cancelled; request failures do not set it. */
   fatalError?: Error;
 }

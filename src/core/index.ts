@@ -13,5 +13,4 @@ export {
   BandaiApiClient,
   BandaiRequestError,
   DownloadCancelledError,
-  PaginationStalledError,
 } from "./client";

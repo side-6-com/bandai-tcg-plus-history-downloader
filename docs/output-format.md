@@ -84,6 +84,30 @@ reads a detail or history artifact whose manifest entry is marked
 `detailComplete: false` or `historyComplete: false`, even when a stale file
 exists at that path.
 
+## Error log
+
+A request that fails after its retries no longer aborts the run: the failure is
+recorded in the manifest, every successful response is kept, and the run ends
+incomplete. The same failures are collected in one file outside the
+`generations/` tree:
+
+```
+<membership>/bandai-tcg-history-<yyyy-mm-dd>/bandai-history-errors.ndjson
+```
+
+One JSON object per line, the same shape the Go sync writes into the data
+repo's own log:
+
+```json
+{"at":"2026-12-20T10:00:00.000Z","membership":"0000000001","event":"1001","endpoint":"/api/user/event/{eventID}/history","status":503,"error":"event history failed after 3 attempts: HTTP 503"}
+```
+
+`event` is absent for a list failure; `status` is absent when no HTTP response
+arrived. The file never holds a token or a response body. Readers ignore it;
+side-6's importer copies its lines into `bandai-history-errors.ndjson` at the
+data repo root, which is gitignored. A 401/403 is logged like any other failure
+rather than stopping the run; a response that echoes the token still stops it.
+
 ## Registered decklists
 
 Each event also asks `GET /api/user/event/deck/{eventID}` (skip with

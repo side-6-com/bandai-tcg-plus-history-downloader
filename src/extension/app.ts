@@ -717,6 +717,7 @@ async function download(
       fetch(request, { redirect: "error", credentials: "omit", cache: "no-store" }),
     storage,
     authToken: token,
+    membershipNumber,
     onProgressEvent: handleProgress,
     signal: controller.signal,
     ...(resuming ? { resumeFrom: resuming.manifest } : {}),

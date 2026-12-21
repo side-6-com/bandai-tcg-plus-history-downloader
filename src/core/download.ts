@@ -2,12 +2,12 @@ import {
   BandaiApiClient,
   BandaiRequestError,
   DownloadCancelledError,
-  PaginationStalledError,
   errorMessage,
 } from "./client";
 import { BANDAI_API_SPEC_META } from "./generated/bandai-api.meta";
-import { resolveConfig, HISTORY_ENDPOINTS } from "./types";
+import { resolveConfig, ERROR_LOG_FILE_NAME, HISTORY_ENDPOINTS } from "./types";
 import type {
+  DownloadErrorEntry,
   DownloadOptions,
   DownloadResult,
   FetchFailure,
@@ -31,6 +31,15 @@ const STANDING_VIEWS = [
 ] as const;
 
 type StandingViewKey = (typeof STANDING_VIEWS)[number]["key"];
+
+/** The endpoint each failure scope requested, for the error log. */
+const SCOPE_ENDPOINTS: Record<FetchFailure["scope"], string> = {
+  lists: "/api/user/my/event",
+  detail: "/api/user/my/event/{eventID}",
+  history: "/api/user/event/{eventID}/history",
+  standing: "/api/user/event/{eventID}/standing",
+  deck: "/api/user/event/deck/{eventID}",
+};
 
 function randomSuffix(): string {
   const crypto = globalThis.crypto;
@@ -218,6 +227,7 @@ export async function downloadHistory(options: DownloadOptions): Promise<Downloa
   };
 
   const failures: FetchFailure[] = [];
+  const downloadErrors: DownloadErrorEntry[] = [];
   const listPages: ManifestListPage[] = [];
   const events = new Map<string, ManifestEvent>();
   // Display-only labels from the list response. They stay out of the manifest
@@ -257,8 +267,20 @@ export async function downloadHistory(options: DownloadOptions): Promise<Downloa
     return true;
   };
 
-  const recordFailure = (failure: FetchFailure) => {
-    failures.push(failure);
+  const recordFailure = (failure: FetchFailure, error?: unknown) => {
+    const status =
+      error instanceof BandaiRequestError ? error.status : undefined;
+    const entry: FetchFailure =
+      status === undefined ? failure : { ...failure, status };
+    failures.push(entry);
+    downloadErrors.push({
+      at: new Date(now()).toISOString(),
+      membership: options.membershipNumber ?? "unknown",
+      ...(failure.eventID ? { event: failure.eventID } : {}),
+      endpoint: SCOPE_ENDPOINTS[failure.scope],
+      ...(status === undefined ? {} : { status }),
+      error: failure.message,
+    });
   };
 
   // Details are fetched newest-first so a cancelled run prioritizes recent
@@ -389,15 +411,12 @@ export async function downloadHistory(options: DownloadOptions): Promise<Downloa
     for (;;) {
       if (cancelIfAborted()) break pageLoop;
       if (pageIndex >= config.maxPages) {
-        fatalError = new PaginationStalledError(
-          `my-event list for ${gameLabel(gameTitleID)} exceeded ${config.maxPages} pages`,
-        );
         recordFailure({
           scope: "lists",
           ...(gameTitleID === null ? {} : { gameTitleID: String(gameTitleID) }),
-          message: fatalError.message,
+          message: `my-event list for ${gameLabel(gameTitleID)} exceeded ${config.maxPages} pages`,
         });
-        break pageLoop;
+        break;
       }
 
       let response: RawHttpResponse;
@@ -414,13 +433,19 @@ export async function downloadHistory(options: DownloadOptions): Promise<Downloa
         response = await client.listMyEvents(gameTitleID, offset);
       } catch (error) {
         if (cancelIfAborted()) break pageLoop;
-        fatalError = error instanceof Error ? error : new Error(String(error));
-        recordFailure({
-          scope: "lists",
-          ...(gameTitleID === null ? {} : { gameTitleID: String(gameTitleID) }),
-          message: failureMessage(error),
-        });
-        break pageLoop;
+        recordFailure(
+          {
+            scope: "lists",
+            ...(gameTitleID === null ? {} : { gameTitleID: String(gameTitleID) }),
+            message: failureMessage(error),
+          },
+          error,
+        );
+        if (error instanceof BandaiRequestError && error.tokenEcho) {
+          fatalError = error;
+          break pageLoop;
+        }
+        break;
       }
 
       const listFolder = gameTitleID === null ? "all" : `game-${gameTitleID}`;
@@ -439,14 +464,16 @@ export async function downloadHistory(options: DownloadOptions): Promise<Downloa
         if (response.parseError) throw new Error(response.parseError);
         parsed = listEvents(response.json);
       } catch (error) {
-        fatalError = error instanceof Error ? error : new Error(String(error));
-        recordFailure({
-          scope: "lists",
-          ...(gameTitleID === null ? {} : { gameTitleID: String(gameTitleID) }),
-          message: failureMessage(error),
-        });
+        recordFailure(
+          {
+            scope: "lists",
+            ...(gameTitleID === null ? {} : { gameTitleID: String(gameTitleID) }),
+            message: failureMessage(error),
+          },
+          error,
+        );
         await writeManifest(false);
-        break pageLoop;
+        break;
       }
 
       if (parsed.total !== null) total = parsed.total;
@@ -457,18 +484,15 @@ export async function downloadHistory(options: DownloadOptions): Promise<Downloa
 
       if (parsed.events.length === 0) {
         if (total === null || offset < total) {
-          fatalError = new PaginationStalledError(
-            `my-event list for ${gameLabel(gameTitleID)} returned an empty page at offset ${offset}${
-              total === null ? "" : ` of ${total}`
-            }`,
-          );
           recordFailure({
             scope: "lists",
             ...(gameTitleID === null ? {} : { gameTitleID: String(gameTitleID) }),
-            message: fatalError.message,
+            message: `my-event list for ${gameLabel(gameTitleID)} returned an empty page at offset ${offset}${
+              total === null ? "" : ` of ${total}`
+            }`,
           });
           await writeManifest(false);
-          break pageLoop;
+          break;
         }
         await writeManifest(false);
         break;
@@ -544,15 +568,12 @@ export async function downloadHistory(options: DownloadOptions): Promise<Downloa
       const repeated = pageKey === previousPageKey;
       previousPageKey = pageKey;
       if (repeated && total !== null && offset < total) {
-        fatalError = new PaginationStalledError(
-          `my-event list for ${gameLabel(gameTitleID)} stopped advancing at offset ${offset} of ${total}`,
-        );
         recordFailure({
           scope: "lists",
           ...(gameTitleID === null ? {} : { gameTitleID: String(gameTitleID) }),
-          message: fatalError.message,
+          message: `my-event list for ${gameLabel(gameTitleID)} stopped advancing at offset ${offset} of ${total}`,
         });
-        break pageLoop;
+        break;
       }
     }
   }
@@ -583,12 +604,15 @@ export async function downloadHistory(options: DownloadOptions): Promise<Downloa
           event.detailComplete = true;
         } catch (error) {
           if (cancelIfAborted()) break eventLoop;
-          recordFailure({
-            scope: "detail",
-            eventID: event.eventID,
-            message: failureMessage(error),
-          });
-          if (error instanceof BandaiRequestError && error.auth) {
+          recordFailure(
+            {
+              scope: "detail",
+              eventID: event.eventID,
+              message: failureMessage(error),
+            },
+            error,
+          );
+          if (error instanceof BandaiRequestError && error.tokenEcho) {
             fatalError = error;
           }
         }
@@ -617,12 +641,15 @@ export async function downloadHistory(options: DownloadOptions): Promise<Downloa
           event.historyComplete = true;
         } catch (error) {
           if (cancelIfAborted()) break eventLoop;
-          recordFailure({
-            scope: "history",
-            eventID: event.eventID,
-            message: failureMessage(error),
-          });
-          if (error instanceof BandaiRequestError && error.auth) {
+          recordFailure(
+            {
+              scope: "history",
+              eventID: event.eventID,
+              message: failureMessage(error),
+            },
+            error,
+          );
+          if (error instanceof BandaiRequestError && error.tokenEcho) {
             fatalError = error;
           }
         }
@@ -683,12 +710,15 @@ export async function downloadHistory(options: DownloadOptions): Promise<Downloa
               standings[view.key] = { status: "none" };
             } else {
               standings[view.key] = { status: "failed" };
-              recordFailure({
-                scope: "standing",
-                eventID: event.eventID,
-                message: failureMessage(error),
-              });
-              if (error instanceof BandaiRequestError && error.auth) {
+              recordFailure(
+                {
+                  scope: "standing",
+                  eventID: event.eventID,
+                  message: failureMessage(error),
+                },
+                error,
+              );
+              if (error instanceof BandaiRequestError && error.tokenEcho) {
                 fatalError = error;
               }
             }
@@ -742,12 +772,15 @@ export async function downloadHistory(options: DownloadOptions): Promise<Downloa
           event.deck = "none";
         } else {
           event.deck = "failed";
-          recordFailure({
-            scope: "deck",
-            eventID: event.eventID,
-            message: failureMessage(error),
-          });
-          if (error instanceof BandaiRequestError && error.auth) {
+          recordFailure(
+            {
+              scope: "deck",
+              eventID: event.eventID,
+              message: failureMessage(error),
+            },
+            error,
+          );
+          if (error instanceof BandaiRequestError && error.tokenEcho) {
             fatalError = error;
           }
         }
@@ -755,6 +788,16 @@ export async function downloadHistory(options: DownloadOptions): Promise<Downloa
       await writeManifest(false);
       if (fatalError) break eventLoop;
     }
+  }
+
+  // The error log travels with the archive: one line per failed request, in
+  // the same shape the Go sync writes to the data repo. Written before the
+  // final manifest so a reader of the zip sees both.
+  if (downloadErrors.length > 0) {
+    await options.storage.writeText(
+      ERROR_LOG_FILE_NAME,
+      downloadErrors.map((entry) => `${JSON.stringify(entry)}\n`).join(""),
+    );
   }
 
   await writeManifest(true);

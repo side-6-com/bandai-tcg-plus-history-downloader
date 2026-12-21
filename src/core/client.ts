@@ -13,6 +13,8 @@ export class BandaiRequestError extends Error {
   readonly status?: number;
   readonly retryable: boolean;
   readonly auth: boolean;
+  /** The response contained the session token; the run must stop. */
+  readonly tokenEcho: boolean;
   readonly scope: string;
 
   constructor(
@@ -21,6 +23,7 @@ export class BandaiRequestError extends Error {
       status?: number;
       retryable?: boolean;
       auth?: boolean;
+      tokenEcho?: boolean;
       scope?: string;
       cause?: unknown;
     } = {},
@@ -30,14 +33,8 @@ export class BandaiRequestError extends Error {
     this.status = options.status;
     this.retryable = options.retryable ?? false;
     this.auth = options.auth ?? false;
+    this.tokenEcho = options.tokenEcho ?? false;
     this.scope = options.scope ?? "request";
-  }
-}
-
-export class PaginationStalledError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "PaginationStalledError";
   }
 }
 
@@ -224,7 +221,7 @@ export class BandaiApiClient {
         lastError = error;
         if (this.signal?.aborted) throw new DownloadCancelledError();
         if (attempt < this.config.maxAttempts) {
-          await this.sleep(this.retryDelay(null));
+          await this.sleep(this.retryDelay(attempt, null));
           continue;
         }
         throw new BandaiRequestError(
@@ -264,7 +261,7 @@ export class BandaiApiClient {
           response.headers.get("Retry-After"),
           this.now(),
         );
-        await this.sleep(this.retryDelay(retryAfter));
+        await this.sleep(this.retryDelay(attempt, retryAfter));
         continue;
       }
 
@@ -274,7 +271,7 @@ export class BandaiApiClient {
       if (containsToken(text, this.authToken)) {
         throw new BandaiRequestError(
           `${label} echoed the session token; refusing the response`,
-          { auth: true, scope: label },
+          { auth: true, tokenEcho: true, scope: label },
         );
       }
 
@@ -330,12 +327,18 @@ export class BandaiApiClient {
     });
   }
 
-  private retryDelay(retryAfterMs: number | null): number {
-    const bounded = Math.min(
-      retryAfterMs ?? 0,
+  /**
+   * Delay before retry number `attempt + 1`: exponential backoff starting at
+   * the request interval (1×, 2×, 4×…) capped at maxRetryAfterMs, never below
+   * the interval, and never shorter than a server Retry-After (also capped).
+   */
+  private retryDelay(attempt: number, retryAfterMs: number | null): number {
+    const backoff = Math.min(
+      this.config.requestIntervalMs * 2 ** (attempt - 1),
       this.config.maxRetryAfterMs,
     );
-    return Math.max(this.config.requestIntervalMs, bounded);
+    const retryAfter = Math.min(retryAfterMs ?? 0, this.config.maxRetryAfterMs);
+    return Math.max(this.config.requestIntervalMs, backoff, retryAfter);
   }
 
   private async waitForSlot(): Promise<void> {

@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { downloadHistory } from "../src/core/download";
 import { DownloadCancelledError } from "../src/core/client";
+import { ERROR_LOG_FILE_NAME } from "../src/core/types";
 import type { DownloadProgress, FetchLike, HistoryStorage } from "../src/core/types";
 
 const fixtures = join(import.meta.dirname, "fixtures");
@@ -314,7 +315,7 @@ describe("downloadHistory", () => {
     expect(calls.filter((call) => new URL(call.url).pathname === "/api/user/my/event")).toHaveLength(2);
   });
 
-  it("fails a stalled pagination run instead of looping", async () => {
+  it("records a stalled pagination run instead of looping", async () => {
     const fetchImpl: FetchLike = async (request) => {
       const url = new URL(request.url);
       if (url.pathname === "/api/user/my/event") {
@@ -326,19 +327,21 @@ describe("downloadHistory", () => {
       return jsonResponse(JSON.stringify({ success: {} }));
     };
 
+    const storage = new MemoryStorage();
     const result = await downloadHistory({
       ...baseOptions,
       fetch: fetchImpl,
-      storage: new MemoryStorage(),
+      storage,
       config: { requestIntervalMs: 0, gameTitleIDs: [15], pageLimit: 2 },
     });
 
     expect(result.complete).toBe(false);
-    expect(result.fatalError?.name).toBe("PaginationStalledError");
+    expect(result.fatalError).toBeUndefined();
     expect(result.manifest.failures[0].message).toContain("empty page");
+    expect(storage.files.get(ERROR_LOG_FILE_NAME)).toContain("\"endpoint\":\"/api/user/my/event\"");
   });
 
-  it("fails when a non-empty page stops advancing", async () => {
+  it("records when a non-empty page stops advancing", async () => {
     const fetchImpl: FetchLike = async (request) => {
       const url = new URL(request.url);
       if (url.pathname === "/api/user/my/event") {
@@ -357,7 +360,8 @@ describe("downloadHistory", () => {
     });
 
     expect(result.complete).toBe(false);
-    expect(result.fatalError?.message).toContain("stopped advancing");
+    expect(result.fatalError).toBeUndefined();
+    expect(result.manifest.failures[0].message).toContain("stopped advancing");
   });
 
   it("retries transient errors and bounds Retry-After", async () => {
@@ -396,11 +400,55 @@ describe("downloadHistory", () => {
     expect(sleeps).toContain(1_500);
   });
 
-  it("stops immediately on an auth rejection without retrying details", async () => {
-    let requests = 0;
-    const fetchImpl: FetchLike = async () => {
-      requests++;
-      return jsonResponse(JSON.stringify({ error: "unauthorized" }), 401);
+  it("backs off exponentially between retries, capped", async () => {
+    let listAttempts = 0;
+    let clock = 0;
+    const sleeps: number[] = [];
+    const fetchImpl: FetchLike = async (request) => {
+      const url = new URL(request.url);
+      if (url.pathname === "/api/user/my/event") {
+        listAttempts++;
+        return jsonResponse("{}", 500);
+      }
+      throw new Error("unexpected request");
+    };
+
+    const result = await downloadHistory({
+      ...baseOptions,
+      fetch: fetchImpl,
+      storage: new MemoryStorage(),
+      now: () => clock,
+      sleep: async (ms) => {
+        sleeps.push(ms);
+        clock += ms;
+      },
+      config: {
+        requestIntervalMs: 1_000,
+        maxAttempts: 4,
+        maxRetryAfterMs: 3_000,
+        gameTitleIDs: [15],
+      },
+    });
+
+    expect(result.complete).toBe(false);
+    expect(listAttempts).toBe(4);
+    // Retry waits double (1s, 2s) and stop at the cap (3s), never 4s. Rate-limit
+    // waits stay below 1s here, so the filter keeps only the backoff waits.
+    expect(sleeps.filter((ms) => ms >= 1_000)).toEqual([1_000, 2_000, 3_000]);
+  });
+
+  it("logs an auth rejection and keeps the rest of the run", async () => {
+    const calls: string[] = [];
+    const fetchImpl: FetchLike = async (request) => {
+      const url = new URL(request.url);
+      calls.push(url.pathname);
+      if (url.pathname === "/api/user/my/event") {
+        return jsonResponse(JSON.stringify({ success: { events: [{ id: 1001 }], total: 1 } }));
+      }
+      if (url.pathname === "/api/user/my/event/1001") {
+        return jsonResponse(JSON.stringify({ error: "unauthorized" }), 401);
+      }
+      return jsonResponse(JSON.stringify({ success: { event: {}, rounds: [] } }));
     };
 
     const result = await downloadHistory({
@@ -411,9 +459,10 @@ describe("downloadHistory", () => {
     });
 
     expect(result.complete).toBe(false);
-    expect(result.fatalError?.name).toBe("BandaiRequestError");
-    expect(requests).toBe(1);
+    expect(result.fatalError).toBeUndefined();
+    expect(calls).toContain("/api/user/event/1001/history");
     expect(result.manifest.failures[0].message).toContain("rejected with HTTP 401");
+    expect(result.manifest.failures[0].status).toBe(401);
   });
 
   it("gives up after max attempts", async () => {
@@ -431,7 +480,43 @@ describe("downloadHistory", () => {
     });
 
     expect(result.complete).toBe(false);
+    expect(result.fatalError).toBeUndefined();
     expect(requests).toBe(3);
+  });
+
+  it("writes the error log into the archive with the membership", async () => {
+    const storage = new MemoryStorage();
+    const fetchImpl: FetchLike = async (request) => {
+      const url = new URL(request.url);
+      if (url.pathname === "/api/user/my/event") {
+        return jsonResponse(JSON.stringify({ success: { events: [{ id: 1001 }], total: 1 } }));
+      }
+      if (url.pathname === "/api/user/my/event/1001") return jsonResponse("{}", 500);
+      return jsonResponse(JSON.stringify({ success: { event: {}, rounds: [] } }));
+    };
+
+    const result = await downloadHistory({
+      ...baseOptions,
+      membershipNumber: "0000000001",
+      fetch: fetchImpl,
+      storage,
+      config: { requestIntervalMs: 0, maxAttempts: 1, gameTitleIDs: [15] },
+    });
+
+    expect(result.fatalError).toBeUndefined();
+
+    const entries = (storage.files.get(ERROR_LOG_FILE_NAME) ?? "")
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line));
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({
+      membership: "0000000001",
+      event: "1001",
+      endpoint: "/api/user/my/event/{eventID}",
+      status: 500,
+    });
+    expect(entries[0].at).toMatch(/^\d{4}-\d{2}-\d{2}T/);
   });
 
   it("marks malformed JSON incomplete and preserves the raw list page", async () => {
@@ -951,7 +1036,12 @@ describe("resuming a download", () => {
       storage: fresh,
       config: { ...baseOptions.config, gameTitleIDs: [15, 16] },
     });
-    expect([...storage.files.keys()].sort()).toEqual([...fresh.files.keys()].sort());
+    // The error log is run history, not archive data: the first, flaky run
+    // wrote it and a later resume does not erase it. Everything else must be
+    // identical to an uninterrupted run.
+    const archivePaths = (files: MemoryStorage) =>
+      [...files.files.keys()].filter((path) => path !== ERROR_LOG_FILE_NAME).sort();
+    expect(archivePaths(storage)).toEqual(archivePaths(fresh));
     for (const [path, contents] of fresh.files) {
       if (path === "manifest.json") {
         // Same content; key order differs for fields set on a resumed event.
@@ -960,6 +1050,7 @@ describe("resuming a download", () => {
         expect(storage.files.get(path), path).toBe(contents);
       }
     }
+    expect(storage.files.get(ERROR_LOG_FILE_NAME)).toBeDefined();
   });
 
   it("does not trust raw paths recorded in the saved manifest", async () => {
