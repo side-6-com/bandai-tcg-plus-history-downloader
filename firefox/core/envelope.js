@@ -10,7 +10,7 @@
  * `apps/go-backend/bandaihistorysync/envelope.go`.
  */
 export const ENVELOPE_HEADER_BYTES = 90;
-export const ENVELOPE_MAX_BYTES = 6 * 1024 * 1024;
+export const ENVELOPE_MAX_BYTES = 25 * 1024 * 1024;
 export const ENVELOPE_MIN_BYTES = ENVELOPE_HEADER_BYTES + 16;
 export const ENVELOPE_MAX_ZIP_BYTES = ENVELOPE_MAX_BYTES - ENVELOPE_MIN_BYTES;
 const MAGIC = new TextEncoder().encode("S6UP");
